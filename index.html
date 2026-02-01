@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description"
+        content="Buy high-quality posters online at affordable prices. Explore aesthetic, motivational, anime, movie, and gaming wall art prints for your room, office, or home decor. Free shipping & premium quality guaranteed.">
+    <meta name="keywords"
+        content="buy posters online, aesthetic wall posters, motivational quotes posters, anime posters, movie posters online, gaming posters, designer posters, wall art prints, modern wall decor, custom poster printing, cool posters for room, trending wall art, premium posters India, affordable posters, home decoration posters, HD print quality, minimalist art prints, sports posters, vintage posters, funny posters, couple posters, office wall decor, gym posters, inspirational quotes posters">
+
+    <meta name="robots" content="index, follow">
+    <meta name="author" content="YUZI GALLERY">
+
+    <!-- Open Graph (for Google + social sharing) -->
+    <meta property="og:title" content="YUZI GALLERY - Modern Poster & Wall Art Shop">
+    <meta property="og:description"
+        content="Shop modern posters, wall art & aesthetic prints. Creative designs that elevate your space.">
+    <meta property="og:image" content="https://ik.imagekit.io/gbhkmaml0k/posters-cover-image.png">
+    <meta property="og:url" content="https://yourdomain.com/">
+    <meta property="og:type" content="website">
+
+    <title>YUZI GALLERY - Modern Poster Shop</title>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon"
+        href="https://ik.imagekit.io/gbhkmaml0k/Yellow%20and%20Black%20Circles%20Arts%20and%20Crafts%20Creative%20Agency%20Logo.png?updatedAt=1760593198484">
+
+    <!-- Google Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- External Libs -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/styles.css">
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LC56EMERVX"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'G-LC56EMERVX');
+    </script>
+</head>
+
+<body class="bg-gray-50">
+
+    <!-- Spin Wheel Popup Modal -->
+    <div id="spin-wheel-modal" class="spin-modal-overlay">
+        <div class="spin-modal-content">
+            <button class="spin-close-btn" id="spin-close-btn">&times;</button>
+            <h2 class="spin-title">Spin the Wheel!</h2>
+            <p class="spin-subtitle">Enter your email to spin and win prizes</p>
+
+            <div class="spin-wheel-container">
+                <div class="spin-wheel" id="spin-wheel">
+                    <div class="spin-section" style="--i:1;">Option 1</div>
+                    <div class="spin-section" style="--i:2;">Option 2</div>
+                    <div class="spin-section" style="--i:3;">Option 3</div>
+                    <div class="spin-section" style="--i:4;">Option 4</div>
+                    <div class="spin-section" style="--i:5;">Option 5</div>
+                    <div class="spin-section" style="--i:6;">Option 6</div>
+                    <div class="spin-section" style="--i:7;">Option 7</div>
+                    <div class="spin-section" style="--i:8;">Option 8</div>
+                </div>
+                <div class="spin-pointer"></div>
+            </div>
+
+            <div class="spin-form">
+                <input type="email" id="spin-email" placeholder="Enter your Gmail address" class="spin-email-input">
+                <button id="spin-btn" class="spin-btn" disabled>Spin</button>
+            </div>
+
+            <div id="spin-result" class="spin-result" style="display:none;"></div>
+        </div>
+    </div>
+
+    <!-- Free Delivery Marquee -->
+    <div
+        style="background:#fbbf24; color:#1e293b; font-weight:bold; overflow:hidden; white-space:nowrap; position:relative;">
+        <div id="free-delivery-marquee"
+            style="display:inline-block; padding-left:100%; animation: marquee var(--marquee-speed, 25s) linear infinite;">
+            <span style="padding-right:50px;">
+                🚚 Free delivery order above ₹249 🚚 Buy 10 Get a Free Bookmark 🚚 Buy 20 get 2 Free Custom Poster
+            </span>
+            <span style="padding-right:50px;">
+                🚚 Free delivery order above ₹249 🚚 Buy 10 Get a Free Bookmark 🚚 Buy 20 get 2 Free Custom Poster
+            </span>
+        </div>
+    </div>
+
+    <!-- Page Preloader -->
+    <div id="page-preloader" aria-hidden="false" role="status">
+        <div class="preloader-inner">
+            <div class="preloader-spinner" aria-hidden="true"></div>
+            <div class="preloader-brand"><span class="brand-shiny">YuziGallery</span></div>
+        </div>
+    </div>
+
+    <!-- React Root -->
+    <div id="root"></div>
+
+    <!-- Cart Toast -->
+    <div id="cart-toast" class="cart-toast" role="status" aria-live="polite" aria-atomic="true">
+        <div class="title">Added to cart</div>
+        <div class="count">1 item in cart</div>
+    </div>
+
+    <!-- Scroll Top Button -->
+    <button id="scrollTopBtn">↑</button>
+
+    <!-- Scripts -->
+    <script src="js/scripts.js"></script>
+    <script src="js/data.js"></script>
+    <script type="text/babel" src="js/app.js"></script>
+
+</body>
+
+</html>
