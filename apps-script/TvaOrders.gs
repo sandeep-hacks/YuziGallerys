@@ -1,6 +1,6 @@
 const TVA_TAB = 'TVA Orders';
 const TVA_HEADERS = ['Order ID', 'Received', 'Name', 'Phone', 'Address', 'Pincode', 'Total (INR)',
-  'Payment status', 'Portrait in Drive', '8 Marvel poster URLs', 'Email sent at'];
+  'Payment status', 'Portrait in Drive', '8 Marvel poster URLs', 'Email sent at', 'Card version'];
 
 function setupTvaOrders() {
   const settings = PropertiesService.getScriptProperties();
@@ -24,7 +24,7 @@ function setupTvaOrders() {
     sheet = spreadsheet.insertSheet(TVA_TAB);
     sheet.appendRow(TVA_HEADERS);
     sheet.setFrozenRows(1);
-    sheet.getRange('A1:K1').setFontWeight('bold');
+    sheet.getRange('A1:L1').setFontWeight('bold');
     sheet.setColumnWidths(2, 10, 145);
     sheet.setColumnWidth(5, 280);
     sheet.setColumnWidth(10, 330);
@@ -32,6 +32,7 @@ function setupTvaOrders() {
       .requireValueInList(['Pending WhatsApp confirmation', 'Confirmed', 'Cancelled'], true)
       .setAllowInvalid(false).build());
   }
+  if (!sheet.getRange('L1').getValue()) sheet.getRange('L1').setValue('Card version').setFontWeight('bold');
   if (!ScriptApp.getProjectTriggers().some(trigger => trigger.getHandlerFunction() === 'retryTvaNotifications')) {
     ScriptApp.newTrigger('retryTvaNotifications').timeBased().everyMinutes(15).create();
   }
@@ -47,7 +48,8 @@ function doPost(e) {
     if (!data || data.token !== expected || !data.order) return output({ ok: false });
     const order = data.order;
     if (typeof order.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(order.id) || order.amount !== 170 ||
-        typeof order.photo !== 'string' || order.photo.length > 400000 || !Array.isArray(order.posters) ||
+        !['loki', 'custom'].includes(order.edition) || (order.edition === 'custom' &&
+        (typeof order.photo !== 'string' || !order.photo || order.photo.length > 400000)) || !Array.isArray(order.posters) ||
         order.posters.length !== 8 || new Set(order.posters).size !== 8) return output({ ok: false });
 
     const lock = LockService.getScriptLock();
@@ -60,14 +62,18 @@ function doPost(e) {
       if (current) {
         row = current.getRow();
       } else {
-        const filename = String(order.name).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim() + ' - ' + order.id + '.jpg';
-        const folder = DriveApp.getFolderById(settings.getProperty('TVA_PHOTO_FOLDER_ID'));
-        const files = folder.getFilesByName(filename);
-        const portrait = files.hasNext() ? files.next() :
-          folder.createFile(Utilities.newBlob(Utilities.base64Decode(order.photo), 'image/jpeg', filename));
+        let photoLink = '';
+        if (order.edition === 'custom') {
+          const filename = String(order.name).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim() + ' - ' + order.id + '.jpg';
+          const folder = DriveApp.getFolderById(settings.getProperty('TVA_PHOTO_FOLDER_ID'));
+          const files = folder.getFilesByName(filename);
+          const portrait = files.hasNext() ? files.next() :
+            folder.createFile(Utilities.newBlob(Utilities.base64Decode(order.photo), 'image/jpeg', filename));
+          photoLink = portrait.getUrl();
+        }
         sheet.appendRow([order.id, new Date(), tvaText(order.name), tvaText(order.phone), tvaText(order.address),
-          tvaText(order.pincode), order.amount, 'Pending WhatsApp confirmation', portrait.getUrl(),
-          order.posters.join('\n'), '']);
+          tvaText(order.pincode), order.amount, 'Pending WhatsApp confirmation', photoLink,
+          order.posters.join('\n'), '', order.edition === 'loki' ? 'Loki Edition' : 'Custom Photo']);
         row = sheet.getLastRow();
         SpreadsheetApp.flush();
       }
@@ -101,7 +107,8 @@ function sendTvaNotification(settings, sheet, row, order) {
     'Shipping address: ' + order[4],
     'Pincode: ' + order[5],
     'Total: ₹' + order[6],
-    'Portrait: ' + order[8],
+    'Card version: ' + (order[11] || 'Custom Photo'),
+    'Portrait: ' + (order[8] || 'Default Loki portrait'),
     'Marvel posters:',
     order[9],
     'Review the WhatsApp screenshot and payment, then update the payment status in the order sheet.'
