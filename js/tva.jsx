@@ -4,6 +4,53 @@ const TVA_HISTORY_KEY = 'yuziTvaOrderRefs';
 const TVA_BASE_PRICE = 170;
 const TVA_COD_FEE = 20;
 const TVA_SAMPLE_POSTERS = [...new Set(categoryImages.Marvels)].slice(0, 8);
+const SHOP_THEME_KEY = 'yuziShopTheme';
+const ShopThemeContext = React.createContext(null);
+
+function readShopTheme() {
+    try {
+        const saved = localStorage.getItem(SHOP_THEME_KEY);
+        return saved === 'light' || saved === 'dark' ? saved : null;
+    } catch {
+        return null;
+    }
+}
+
+function ShopThemeProvider({ defaultTheme, children }) {
+    const [preference, setPreference] = React.useState(readShopTheme);
+    const theme = preference ?? defaultTheme;
+
+    React.useLayoutEffect(() => {
+        document.documentElement.dataset.shopTheme = theme;
+    }, [theme]);
+
+    React.useEffect(() => {
+        const sync = event => {
+            if (event.key === SHOP_THEME_KEY || event.key === null) setPreference(readShopTheme());
+        };
+        window.addEventListener('storage', sync);
+        return () => window.removeEventListener('storage', sync);
+    }, []);
+
+    function toggleTheme() {
+        const next = theme === 'dark' ? 'light' : 'dark';
+        setPreference(next);
+        try { localStorage.setItem(SHOP_THEME_KEY, next); } catch { /* Keep the choice for this visit. */ }
+    }
+
+    return <ShopThemeContext.Provider value={{ theme, toggleTheme }}>{children}</ShopThemeContext.Provider>;
+}
+
+function ShopThemeSwitch() {
+    const { theme, toggleTheme } = React.useContext(ShopThemeContext);
+    const dark = theme === 'dark';
+    const target = dark ? 'Light' : 'Dark';
+    return <button type="button" role="switch" aria-label="Dark mode" aria-checked={dark}
+        title={'Switch to ' + target.toLowerCase() + ' mode'} className="shop-theme-switch" onClick={toggleTheme}>
+        <span aria-hidden="true">{dark ? '☀' : '☾'}</span>
+        <span className="shop-theme-label" aria-hidden="true">{target}</span>
+    </button>;
+}
 
 function readTvaReceipt() {
     try { return JSON.parse(sessionStorage.getItem(TVA_RECEIPT_KEY) || 'null'); }
@@ -102,6 +149,7 @@ function TvaNav({ page = 'cards' }) {
                 <a href="#cards" aria-current={page === 'cards' ? 'page' : undefined}>TVA Cards</a>
                 <a href="#posters">Posters <span aria-hidden="true">↗</span></a>
                 <a href="#tva-orders" aria-current={page === 'orders' ? 'page' : undefined}>Orders</a>
+                <ShopThemeSwitch />
             </nav>
         </header>
     );

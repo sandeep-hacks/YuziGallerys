@@ -100,7 +100,7 @@ function Navbar() {
                         <img
                             src="https://ik.imagekit.io/gbhkmaml0k/logo.png?updatedAt=1758704539964"
                             alt="Yuzi Gallery Logo"
-                            className="h-8 w-8 ml-2 flex-shrink-0"
+                            className="poster-brand-icon h-8 w-8 ml-2 flex-shrink-0"
                         />
 
                         {/* Desktop Navigation with Custom Scrollbar */}
@@ -124,8 +124,9 @@ function Navbar() {
                     </div>
 
 
-                    <div className="flex items-center">
+                    <div className="poster-nav-tools flex items-center">
                         <a href="#cards" className="text-amber-800 font-bold text-xs sm:text-sm px-2 whitespace-nowrap">TVA Cards</a>
+                        <ShopThemeSwitch />
                         <a id="cart-link" href="#cart" className="text-gray-700 hover:text-blue-600 p-2 relative">
                             <i id="cart-icon" className="fas fa-shopping-cart text-lg"></i>
                             {cartCount > 0 && (
@@ -2315,6 +2316,7 @@ function App() {
     const [currentView, setCurrentView] = useState('cards');
     const [routeParam, setRouteParam] = useState(null);
     const [activeCategory, setActiveCategory] = useState(null);
+    const isTvaView = currentView === 'cards' || currentView === 'tva-orders';
 
     useEffect(() => {
         const handleHashChange = () => {
@@ -2397,6 +2399,7 @@ function App() {
     };
 
     return (
+        <ShopThemeProvider defaultTheme={isTvaView ? 'dark' : 'light'}>
         <CartProvider>
             <div className="min-h-screen flex flex-col">
                 {currentView === 'cards' ? <TvaCardShop /> : currentView === 'tva-orders' ? <TvaOrderHistory /> : <>
@@ -2448,6 +2451,7 @@ function App() {
                 </>}
             </div>
         </CartProvider>
+        </ShopThemeProvider>
     );
 }
 
