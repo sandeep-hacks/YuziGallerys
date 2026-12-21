@@ -3,7 +3,9 @@ const TVA_RECEIPT_KEY = 'yuziTvaReceipt';
 const TVA_HISTORY_KEY = 'yuziTvaOrderRefs';
 const TVA_BASE_PRICE = 170;
 const TVA_COD_FEE = 20;
-const TVA_SAMPLE_POSTERS = [...new Set(categoryImages.Marvels)].slice(0, 8);
+const TVA_SAMPLE_POSTERS = Array.from({ length: 8 }, (_, index) =>
+    `assets/tva-poster-${String(index + 1).padStart(2, '0')}.jpg`
+);
 const SHOP_THEME_KEY = 'yuziShopTheme';
 const ShopThemeContext = React.createContext(null);
 
@@ -359,7 +361,7 @@ function TvaCardShop() {
                             </label>}
                             <div className="tva-posters">
                                 <strong>Eight random Marvel posters</strong>
-                                <small>Examples from the gallery. Each order receives eight different designs selected automatically.</small>
+                                <small>Poster examples. Each order receives eight different designs selected automatically.</small>
                                 <div className="tva-poster-options" aria-hidden="true">
                                     {TVA_SAMPLE_POSTERS.map(image => <img key={image} src={image} alt="" loading="lazy" />)}
                                 </div>
