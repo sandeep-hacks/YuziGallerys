@@ -11,6 +11,6 @@ if (marvel.size < 8) throw new Error('At least eight Marvel poster designs are r
 await mkdir('netlify/generated', { recursive: true });
 await writeFile('netlify/generated/marvel-posters.json', JSON.stringify([...marvel.values()]));
 
-const files = ['index.html', 'css/styles.css', 'css/tva.css', 'js/scripts.js', 'js/data.js', 'js/tva.jsx', 'js/app.js'];
+const files = ['index.html', 'css/styles.css', 'css/tva.css', 'js/scripts.js', 'js/data.js', 'js/tva.jsx', 'js/app.js', 'assets/loki-card-artwork.png'];
 await mkdir('dist', { recursive: true });
 await Promise.all(files.map(file => cp(file, 'dist/' + file)));
