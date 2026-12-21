@@ -1,6 +1,6 @@
 const TVA_TAB = 'TVA Orders';
 const TVA_HEADERS = ['Order ID', 'Received', 'Name', 'Phone', 'Address', 'Pincode', 'Total (INR)',
-  'Payment status', 'Portrait in Drive', '8 Marvel poster URLs', 'Email sent at', 'Card version'];
+  'Payment status', 'Portrait in Drive', '8 Marvel poster URLs', 'Email sent at', 'Card version', 'Payment method'];
 
 function setupTvaOrders() {
   const settings = PropertiesService.getScriptProperties();
@@ -24,15 +24,16 @@ function setupTvaOrders() {
     sheet = spreadsheet.insertSheet(TVA_TAB);
     sheet.appendRow(TVA_HEADERS);
     sheet.setFrozenRows(1);
-    sheet.getRange('A1:L1').setFontWeight('bold');
+    sheet.getRange('A1:M1').setFontWeight('bold');
     sheet.setColumnWidths(2, 10, 145);
     sheet.setColumnWidth(5, 280);
     sheet.setColumnWidth(10, 330);
-    sheet.getRange('H2:H').setDataValidation(SpreadsheetApp.newDataValidation()
-      .requireValueInList(['Pending WhatsApp confirmation', 'Confirmed', 'Cancelled'], true)
-      .setAllowInvalid(false).build());
   }
   if (!sheet.getRange('L1').getValue()) sheet.getRange('L1').setValue('Card version').setFontWeight('bold');
+  if (!sheet.getRange('M1').getValue()) sheet.getRange('M1').setValue('Payment method').setFontWeight('bold');
+  sheet.getRange('H2:H').setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInList(['Pending WhatsApp confirmation', 'Pending COD collection', 'Confirmed', 'Cancelled'], true)
+    .setAllowInvalid(false).build());
   if (!ScriptApp.getProjectTriggers().some(trigger => trigger.getHandlerFunction() === 'retryTvaNotifications')) {
     ScriptApp.newTrigger('retryTvaNotifications').timeBased().everyMinutes(15).create();
   }
@@ -47,7 +48,9 @@ function doPost(e) {
     const data = JSON.parse(e.postData.contents);
     if (!data || data.token !== expected || !data.order) return output({ ok: false });
     const order = data.order;
-    if (typeof order.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(order.id) || order.amount !== 170 ||
+    const method = order.paymentMethod === undefined ? 'upi' : order.paymentMethod;
+    if (method !== 'upi' && method !== 'cod') return output({ ok: false });
+    if (typeof order.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(order.id) || order.amount !== (method === 'cod' ? 190 : 170) ||
         !['loki', 'custom'].includes(order.edition) || (order.edition === 'custom' &&
         (typeof order.photo !== 'string' || !order.photo || order.photo.length > 400000)) || !Array.isArray(order.posters) ||
         order.posters.length !== 8 || new Set(order.posters).size !== 8) return output({ ok: false });
@@ -72,14 +75,14 @@ function doPost(e) {
           photoLink = portrait.getUrl();
         }
         sheet.appendRow([order.id, new Date(), tvaText(order.name), tvaText(order.phone), tvaText(order.address),
-          tvaText(order.pincode), order.amount, 'Pending WhatsApp confirmation', photoLink,
-          order.posters.join('\n'), '', order.edition === 'loki' ? 'Loki Edition' : 'Custom Photo']);
+          tvaText(order.pincode), order.amount, method === 'cod' ? 'Pending COD collection' : 'Pending WhatsApp confirmation', photoLink,
+          order.posters.join('\n'), '', order.edition === 'loki' ? 'Loki Edition' : 'Custom Photo', method === 'cod' ? 'COD' : 'UPI']);
         row = sheet.getLastRow();
         SpreadsheetApp.flush();
       }
       const saved = sheet.getRange(row, 1, 1, TVA_HEADERS.length).getValues()[0];
       try { sendTvaNotification(settings, sheet, row, saved); } catch { /* The scheduled retry reads unsent rows. */ }
-      return output({ ok: true, id: saved[0], amount: saved[6], confirmed: saved[7] === 'Confirmed' });
+      return output({ ok: true, id: saved[0], amount: saved[6], paymentMethod: saved[12] === 'COD' ? 'cod' : 'upi', confirmed: saved[7] === 'Confirmed' });
     } finally {
       lock.releaseLock();
     }
@@ -107,11 +110,14 @@ function sendTvaNotification(settings, sheet, row, order) {
     'Shipping address: ' + order[4],
     'Pincode: ' + order[5],
     'Total: ₹' + order[6],
+    'Payment method: ' + (order[12] || 'UPI'),
     'Card version: ' + (order[11] || 'Custom Photo'),
     'Portrait: ' + (order[8] || 'Default Loki portrait'),
     'Marvel posters:',
     order[9],
-    'Review the WhatsApp screenshot and payment, then update the payment status in the order sheet.'
+    order[12] === 'COD'
+      ? 'Collect ₹' + order[6] + ' on delivery, then update the payment status in the order sheet.'
+      : 'Review the WhatsApp screenshot and payment, then update the payment status in the order sheet.'
   ].join('\n'));
   sheet.getRange(row, 11).setValue(new Date());
   SpreadsheetApp.flush();
