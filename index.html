@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- storefront-metadata -->
+    <title>Yuzi Gallery</title>
+    <!-- /storefront-metadata -->
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon"
+        href="https://ik.imagekit.io/gbhkmaml0k/Yellow%20and%20Black%20Circles%20Arts%20and%20Crafts%20Creative%20Agency%20Logo.png?updatedAt=1760593198484">
+
+    <!-- Google Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/tva.css">
+    <!-- External Libs -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/css/styles.css">
+    <noscript><style>#page-preloader, #free-delivery-marquee-shell { display: none; }</style></noscript>
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-LC56EMERVX"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        gtag('js', new Date());
+
+        gtag('config', 'G-LC56EMERVX');
+    </script>
+</head>
+
+<body class="bg-gray-50">
+
+    <!-- Free Delivery Marquee -->
+    <div id="free-delivery-marquee-shell"
+        style="background:#fbbf24; color:#1e293b; font-weight:bold; overflow:hidden; white-space:nowrap; position:relative;">
+        <div id="free-delivery-marquee"
+            style="display:inline-block; padding-left:100%; animation: marquee var(--marquee-speed, 25s) linear infinite;">
+            <span style="padding-right:50px;">
+                🚚 Free delivery order above ₹249 🚚 Buy 10 Get a Free Bookmark 🚚 Buy 20 get 2 Free Custom Poster
+            </span>
+            <span style="padding-right:50px;">
+                🚚 Free delivery order above ₹249 🚚 Buy 10 Get a Free Bookmark 🚚 Buy 20 get 2 Free Custom Poster
+            </span>
+        </div>
+    </div>
+
+    <!-- Page Preloader -->
+    <div id="page-preloader" aria-hidden="false" role="status">
+        <div class="preloader-inner">
+            <div class="preloader-spinner" aria-hidden="true"></div>
+            <div class="preloader-brand"><span class="brand-shiny">YuziGallery</span></div>
+        </div>
+    </div>
+
+    <!-- React Root -->
+    <div id="root"><!-- storefront-intro --></div>
+
+    <!-- Cart Toast -->
+    <div id="cart-toast" class="cart-toast" role="status" aria-live="polite" aria-atomic="true">
+        <div class="title">Added to cart</div>
+        <div class="count">1 item in cart</div>
+    </div>
+
+    <!-- Scroll Top Button -->
+    <button id="scrollTopBtn">↑</button>
+
+    <!-- Scripts -->
+    <script src="/js/scripts.js"></script>
+    <script src="/js/data.js"></script>
+    <script type="text/babel" src="/js/tva.jsx"></script>
+    <script type="text/babel" src="/js/app.js"></script>
+
+</body>
+
+</html>
