@@ -134,49 +134,16 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
 .tva-face {
     position: absolute;
     inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 5% 7%;
-    border: 2px solid #f3a96e;
     border-radius: 5% / 3%;
     backface-visibility: hidden;
-    box-shadow: inset 0 0 0 3px #8a4729, inset 0 0 0 5px #1c1410, 10px 16px 25px #050403a0;
-    overflow: hidden;
-    font-family: "Space Mono", monospace;
+    box-shadow: 10px 16px 25px #050403a0;
+    background-color: #1b1510;
+    background-image: url("../assets/loki-card-artwork.png");
+    background-repeat: no-repeat;
+    background-size: 213% 101.4%;
 }
-.tva-front {
-    transform: translateZ(2px);
-    background: repeating-linear-gradient(115deg, #ffdabc15 0 1px, transparent 1px 4px), linear-gradient(145deg, #efb586 5%, #a4562b 52%, #d08952);
-    color: #1f120d;
-}
-.tva-card-cap { display: grid; gap: 2px; text-align: center; width: 100%; background: #1f120d; padding: 5% 1%; color: #ffc494; font-size: clamp(.4rem, .64vw, .64rem); font-weight: 700; }
-.tva-card-cap small { font-size: .66em; letter-spacing: .07em; }
-.tva-card-monogram { margin: 1% 0 3%; font: 800 clamp(3.1rem, 6.1vw, 5.8rem)/.9 "Barlow Condensed", Impact, sans-serif; letter-spacing: -.055em; }
-.tva-card-window { width: 68%; height: 46%; border: 3px solid #21130d; border-radius: 10% 10% 0 0; overflow: hidden; flex-shrink: 0; background: #583724; }
-.tva-card-window img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.tva-silhouette {
-    height: 100%;
-    position: relative;
-    background: radial-gradient(ellipse 24% 24% at 50% 31%, #2b1b13 97%, transparent),
-        radial-gradient(ellipse 57% 57% at 50% 100%, #2b1b13 98%, transparent),
-        repeating-linear-gradient(0deg, #2c110c20 0 1px, transparent 1px 4px), linear-gradient(145deg,#80573e,#bd9267);
-}
-.tva-silhouette span { position: absolute; inset: auto 0 8%; text-align: center; color: #ebbd96; font-size: .6rem; letter-spacing: .12em; }
-.tva-card-name {
-    width: 100%;
-    margin: auto 0;
-    text-align: center;
-    font-size: clamp(.60rem, 1.15vw, .95rem);
-    line-height: 1.17;
-    font-weight: 700;
-    text-transform: uppercase;
-    overflow-wrap: anywhere;
-}
-.tva-card-bottom { display: flex; align-items: center; gap: 6px; font-size: .5rem; font-weight: 700; width: 95%; }
-.tva-card-bottom i { height: 7px; flex: 1; background: repeating-linear-gradient(90deg, #1e120e 0 2px, transparent 2px 4px, #1e120e 4px 5px, transparent 5px 8px); }
-.tva-back { transform: rotateY(180deg) translateZ(2px); justify-content: space-between; padding: 8% 4%; background: #1b1510; color: #efaa71; font-size: .52rem; letter-spacing: .09em; }
-.tva-back canvas { width: 96%; height: 86%; object-fit: contain; }
+.tva-front { transform: translateZ(2px); background-position: 3.4% 50%; }
+.tva-back { transform: rotateY(180deg) translateZ(2px); background-position: 96% 50%; }
 .tva-view-controls { position: absolute; inset: auto 1.2rem 1rem; display: flex; justify-content: space-between; align-items: center; gap: .8rem; color: #edc4a2; font: 400 .72rem "Space Mono", monospace; }
 .tva-view-controls button { padding: .55rem .7rem; border: 1px solid #96603d; border-radius: 4px; background: #241a14; }
 .tva-view-controls button:hover { border-color: var(--copper); }
@@ -203,6 +170,11 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
     font-weight: 400;
 }
 .tva-field small { color: var(--muted); font-weight: 400; line-height: 1.5; }
+.tva-editions > div { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; margin-top: .4rem; }
+.tva-editions label { display: flex; align-items: flex-start; gap: .6rem; padding: .75rem; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.tva-editions label:has(input:checked) { border-color: var(--copper); background: var(--panel); }
+.tva-editions input[type=radio] { width: auto; margin-top: .25rem; accent-color: var(--copper); }
+.tva-editions small { display: block; margin-top: .2rem; }
 .tva-field-row { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .tva-posters small { color: var(--muted); font-weight: 400; }
 .tva-poster-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin: .45rem 0; }
