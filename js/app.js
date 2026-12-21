@@ -2322,6 +2322,8 @@ function App() {
 
             if (hash === '' || hash === 'cards') {
                 setCurrentView('cards');
+            } else if (hash === 'tva-orders') {
+                setCurrentView('tva-orders');
             } else if (hash === 'posters' || hash === 'home' || hash === 'shop') {
                 setCurrentView('home');
                 setRouteParam(null);
@@ -2397,7 +2399,7 @@ function App() {
     return (
         <CartProvider>
             <div className="min-h-screen flex flex-col">
-                {currentView === 'cards' ? <TvaCardShop /> : <>
+                {currentView === 'cards' ? <TvaCardShop /> : currentView === 'tva-orders' ? <TvaOrderHistory /> : <>
                 <Navbar />
                 <main className="flex-grow">
                     {renderView()}
