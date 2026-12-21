@@ -184,6 +184,54 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
 .tva-actions { display: flex; gap: .55rem; flex-wrap: wrap; align-items: center; }
 .tva-error { color: #ffad9d; }
 .tva-payment { display: grid; justify-items: start; gap: 1rem; }
+.tva-celebration {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    margin-bottom: .9rem;
+}
+.tva-celebration span {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: var(--copper);
+    color: #24180f;
+    font-size: 1.65rem;
+    font-weight: 800;
+    animation: tva-check-in .52s cubic-bezier(.16,1.35,.42,1) both;
+}
+.tva-celebration i {
+    position: absolute;
+    width: .27rem;
+    height: .7rem;
+    border-radius: .1rem;
+    background: var(--copper);
+    animation: tva-confetti .8s .05s ease-out both;
+    pointer-events: none;
+}
+.tva-celebration i:nth-of-type(3n) { background: #fff0cf; }
+@keyframes tva-check-in { from { transform: scale(.52); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes tva-confetti {
+    from { transform: rotate(calc(var(--spark) * 30deg)) translateY(-.8rem); opacity: 0; }
+    22% { opacity: 1; }
+    to { transform: rotate(calc(var(--spark) * 30deg)) translateY(-3.7rem); opacity: 0; }
+}
+.tva-history { max-width: 900px; padding: clamp(2.4rem, 7vw, 5rem) 0; }
+.tva-history-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+.tva-history-head h1 { font: 700 clamp(2.5rem, 6vw, 4.7rem)/1 "Barlow Condensed", Impact, sans-serif; text-transform: uppercase; }
+.tva-history-head p, .tva-history time { color: var(--muted); }
+.tva-history-list { display: grid; gap: .7rem; }
+.tva-history-order { display: flex; justify-content: space-between; align-items: flex-start; gap: .65rem 1.2rem; flex-wrap: wrap; padding: 1rem; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; }
+.tva-history-order > div { min-width: 0; }
+.tva-history-order h2 { font-size: 1.15rem; font-weight: 700; margin-bottom: .35rem; }
+.tva-history-meta { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; font-size: .85rem; }
+.tva-history-status { border-radius: 4px; padding: .25rem .55rem; color: var(--copper); background: #ec9b5e17; }
+.tva-history-status[data-state="confirmed"] { color: #b1e2ad; background: #76b47619; }
+.tva-history-status[data-state="cancelled"] { color: #ffad9d; background: #ffad9d18; }
 .tva-status { display: inline-block; color: var(--copper) !important; font-weight: 700; font-size: .82rem; }
 .tva-order-id { overflow-wrap: anywhere; font: 400 .8rem "Space Mono", monospace; }
 .tva-qr { background: white; padding: .42rem; border-radius: 5px; object-fit: contain; }
@@ -210,3 +258,7 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
     .tva-scene { min-height: 325px; }
 }
 @media (prefers-reduced-motion: reduce) { .tva-model { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+    .tva-celebration span { animation: none; }
+    .tva-celebration i { display: none; }
+}

@@ -1,5 +1,6 @@
 const TVA_API = '/api/tva-orders';
 const TVA_RECEIPT_KEY = 'yuziTvaReceipt';
+const TVA_HISTORY_KEY = 'yuziTvaOrderRefs';
 const TVA_BASE_PRICE = 170;
 const TVA_COD_FEE = 20;
 const TVA_SAMPLE_POSTERS = [...new Set(categoryImages.Marvels)].slice(0, 8);
@@ -9,11 +10,37 @@ function readTvaReceipt() {
     catch { return null; }
 }
 
+function readTvaHistory() {
+    const recent = readTvaReceipt()?.id;
+    try {
+        const orders = JSON.parse(localStorage.getItem(TVA_HISTORY_KEY) || '[]');
+        const ids = Array.isArray(orders) ? orders.filter(id => typeof id === 'string') : [];
+        return [...new Set([recent, ...ids].filter(Boolean))].slice(0, 25);
+    } catch {
+        return recent ? [recent] : [];
+    }
+}
+
+function rememberTvaOrder(id) {
+    try {
+        localStorage.setItem(TVA_HISTORY_KEY, JSON.stringify([...new Set([id, ...readTvaHistory()])].slice(0, 25)));
+    } catch { /* The active receipt remains available in this session. */ }
+}
+
 async function tvaRequest(query = '', options = {}) {
     const response = await fetch(TVA_API + query, options);
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'The order service is unavailable. Please try again.');
     return data;
+}
+
+function fetchTvaStatuses(ids, signal) {
+    return tvaRequest('?action=status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+        signal
+    });
 }
 
 async function tvaPortrait(file) {
@@ -67,16 +94,92 @@ function TvaCard() {
     );
 }
 
-function TvaNav() {
+function TvaNav({ page = 'cards' }) {
     return (
         <header className="tva-nav">
             <a href="#cards" className="tva-brand"><span aria-hidden="true">Y</span> YUZI GALLERY</a>
             <nav aria-label="Shop sections">
-                <a href="#cards" aria-current="page">TVA Cards</a>
+                <a href="#cards" aria-current={page === 'cards' ? 'page' : undefined}>TVA Cards</a>
                 <a href="#posters">Posters <span aria-hidden="true">↗</span></a>
+                <a href="#tva-orders" aria-current={page === 'orders' ? 'page' : undefined}>Orders</a>
             </nav>
         </header>
     );
+}
+
+function TvaOrderCelebration() {
+    return <div className="tva-celebration" aria-hidden="true">
+        <span>✓</span>
+        {Array.from({ length: 12 }, (_, index) => <i key={index} style={{ '--spark': index }} />)}
+    </div>;
+}
+
+function TvaOrderHistory() {
+    const [ids] = React.useState(readTvaHistory);
+    const [orders, setOrders] = React.useState([]);
+    const [busy, setBusy] = React.useState(ids.length > 0);
+    const [error, setError] = React.useState('');
+    const request = React.useRef(null);
+
+    async function refresh() {
+        request.current?.abort();
+        const controller = new AbortController();
+        request.current = controller;
+        setBusy(true);
+        setError('');
+        try {
+            const result = await fetchTvaStatuses(ids, controller.signal);
+            if (!controller.signal.aborted) setOrders(result.orders);
+        } catch (err) {
+            if (!controller.signal.aborted) setError(err.message);
+        } finally {
+            if (!controller.signal.aborted) setBusy(false);
+        }
+    }
+
+    React.useEffect(() => {
+        window.scrollTo(0, 0);
+        if (ids.length) refresh();
+        return () => request.current?.abort();
+    }, []);
+
+    const summary = new Map(orders.map(order => [order.id, order]));
+    const currentReceipt = readTvaReceipt();
+
+    return <div className="tva-page">
+        <TvaNav page="orders" />
+        <main className="tva-main tva-history" aria-labelledby="tva-history-title">
+            <header className="tva-history-head">
+                <div>
+                    <h1 id="tva-history-title">TVA order history</h1>
+                    <p>Orders placed in this browser appear here.</p>
+                </div>
+                {ids.length > 0 && <button className="tva-secondary" type="button" onClick={refresh} disabled={busy}>Refresh status</button>}
+            </header>
+            {error && <p className="tva-error" role="alert">{error}</p>}
+            {ids.length === 0 && <div className="tva-history-order"><p>You haven’t placed a TVA order in this browser yet.</p><a href="#cards" className="tva-primary">Shop TVA Cards</a></div>}
+            {ids.length > 0 && <ul className="tva-history-list" aria-busy={busy}>
+                {ids.map(id => {
+                    const order = summary.get(id);
+                    const label = order?.state === 'confirmed' ? 'Payment confirmed' : order?.state === 'cancelled' ? 'Cancelled'
+                        : order?.state === 'pending' ? order.paymentMethod === 'cod' ? 'Payment due on delivery' : 'Awaiting WhatsApp confirmation'
+                        : busy ? 'Checking status…' : 'Status unavailable';
+                    return <li key={id} className="tva-history-order">
+                        <div>
+                            <h2>{order?.edition === 'loki' ? 'Loki Edition' : order?.edition === 'custom' ? 'Custom Photo' : 'TVA card order'}</h2>
+                            <p className="tva-order-id">{id}</p>
+                        </div>
+                        <div className="tva-history-meta">
+                            {order?.createdAt && <time dateTime={order.createdAt}>{new Date(order.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</time>}
+                            {order && <strong>₹{order.amount} · {order.paymentMethod === 'cod' ? 'COD' : 'UPI'}</strong>}
+                            <span className="tva-history-status" data-state={order?.state ?? 'unknown'}>{label}</span>
+                            {order?.state === 'pending' && order.paymentMethod === 'upi' && currentReceipt?.id === id && <a href="#cards" className="tva-secondary">View UPI receipt</a>}
+                        </div>
+                    </li>;
+                })}
+            </ul>}
+        </main>
+    </div>;
 }
 
 function TvaCardShop() {
@@ -86,6 +189,8 @@ function TvaCardShop() {
     const [photoName, setPhotoName] = React.useState('');
     const [receipt, setReceipt] = React.useState(readTvaReceipt);
     const [phase, setPhase] = React.useState(() => receipt ? 'payment' : 'customize');
+    const [celebrate, setCelebrate] = React.useState(false);
+    const [receiptStatus, setReceiptStatus] = React.useState(null);
     const [photoBusy, setPhotoBusy] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
@@ -93,6 +198,16 @@ function TvaCardShop() {
     const orderId = React.useRef('');
     const panel = React.useRef(null);
     const codReceipt = receipt?.paymentMethod === 'cod';
+    const closedReceipt = receiptStatus === 'confirmed' || receiptStatus === 'cancelled';
+
+    React.useEffect(() => {
+        if (!receipt || celebrate) return;
+        const controller = new AbortController();
+        fetchTvaStatuses([receipt.id], controller.signal).then(result => {
+            if (!controller.signal.aborted) setReceiptStatus(result.orders[0]?.state ?? null);
+        }).catch(() => {});
+        return () => controller.abort();
+    }, [receipt, celebrate]);
 
     function moveTo(next) {
         setPhase(next);
@@ -136,8 +251,10 @@ function TvaCardShop() {
                 body: JSON.stringify({ ...details, id: orderId.current, edition, paymentMethod, photo: edition === 'custom' ? photo.split(',')[1] : undefined })
             });
             setReceipt(result);
+            rememberTvaOrder(result.id);
             try { sessionStorage.setItem(TVA_RECEIPT_KEY, JSON.stringify(result)); } catch {}
             setPhoto('');
+            setCelebrate(true);
             moveTo('payment');
         } catch (err) {
             setError(err.message);
@@ -166,10 +283,12 @@ function TvaCardShop() {
                 <section className="tva-order" ref={panel} tabIndex="-1" aria-labelledby="tva-form-heading">
                     <div className="tva-order-intro">
                         <p className="tva-kicker">TVA card + 8 Marvel posters</p>
-                        <h2 id="tva-form-heading">{phase === 'customize' ? 'Choose your card' : phase === 'shipping' ? 'Shipping and payment' : codReceipt ? 'COD order placed' : 'Pay with UPI'}</h2>
+                        {phase === 'payment' && celebrate && <TvaOrderCelebration />}
+                        <h2 id="tva-form-heading">{phase === 'customize' ? 'Choose your card' : phase === 'shipping' ? 'Shipping and payment' : 'Order placed!'}</h2>
                         <p>{phase === 'customize' ? 'Keep the Loki portrait shown in the 3D viewer, or upload your own for printing.'
                             : phase === 'shipping' ? 'We’ll use these details to deliver your card and eight posters.'
-                            : codReceipt ? 'Your order is saved. Pay when it arrives.' : 'Your order is saved. We’ll confirm it after checking your payment on WhatsApp.'}</p>
+                            : closedReceipt ? 'You can see this order in your order history.'
+                            : codReceipt ? 'Thanks for your order. Pay when it arrives.' : 'Thanks for your order. We’ll confirm your payment after checking your screenshot on WhatsApp.'}</p>
                     </div>
                     {phase === 'customize' && (
                         <form onSubmit={event => {
@@ -226,25 +345,30 @@ function TvaCardShop() {
                     )}
                     {receipt && phase === 'payment' && (
                         <div className="tva-payment">
-                            <p className="tva-status">{codReceipt ? 'Cash on delivery' : 'Awaiting payment confirmation'}</p>
+                            <p className="tva-status">{receiptStatus === 'confirmed' ? 'Payment confirmed' : receiptStatus === 'cancelled' ? 'Cancelled' : codReceipt ? 'Cash on delivery' : 'Awaiting payment confirmation'}</p>
                             <p className="tva-order-id">Order <strong>{receipt.id}</strong></p>
-                            {codReceipt ? <p>Pay <strong>₹{receipt.amount}</strong> on delivery. Your total includes the ₹{TVA_COD_FEE} COD fee.</p> : <>
+                            {!closedReceipt && (codReceipt ? <p>Pay <strong>₹{receipt.amount}</strong> on delivery. Your total includes the ₹{TVA_COD_FEE} COD fee.</p> : <>
                                 <img className="tva-qr" src={receipt.qr} width="184" height="184" alt="Yuzi Gallery UPI payment QR code" />
                                 <p>Pay <strong>₹{receipt.amount}</strong> and take a screenshot of your payment. Open WhatsApp, attach the screenshot, and send it with the prefilled order reference.</p>
                                 <div className="tva-actions">
                                     {receipt.upi && <a className="tva-secondary" href={receipt.upi}>Open UPI app</a>}
                                     <a className="tva-primary" href={receipt.whatsapp} target="_blank" rel="noopener noreferrer">Send screenshot on WhatsApp <span aria-hidden="true">↗</span></a>
                                 </div>
-                            </>}
-                            <button type="button" className="tva-secondary" onClick={() => {
+                            </>)}
+                            <div className="tva-actions">
+                                <a href="#tva-orders" className="tva-secondary">View order history</a>
+                                <button type="button" className="tva-secondary" onClick={() => {
                                 try { sessionStorage.removeItem(TVA_RECEIPT_KEY); } catch {}
                                 orderId.current = '';
                                 setReceipt(null);
                                 setPhotoName('');
                                 setEdition('loki');
                                 setPaymentMethod('upi');
+                                setCelebrate(false);
+                                setReceiptStatus(null);
                                 moveTo('customize');
-                            }}>Order another card</button>
+                                }}>Order another card</button>
+                            </div>
                         </div>
                     )}
                 </section>
