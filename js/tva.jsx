@@ -32,45 +32,6 @@ async function tvaPortrait(file) {
     return canvas.toDataURL('image/jpeg', 0.85);
 }
 
-function TvaTree() {
-    const canvas = React.useRef(null);
-    React.useEffect(() => {
-        const context = canvas.current.getContext('2d');
-        context.clearRect(0, 0, 300, 430);
-        context.lineCap = 'round';
-        context.lineJoin = 'round';
-        context.shadowColor = '#d47b3d';
-        context.shadowBlur = 4;
-
-        function branch(x, y, length, angle, depth) {
-            const nx = x + Math.sin(angle) * length;
-            const ny = y - Math.cos(angle) * length;
-            context.strokeStyle = depth % 2 ? '#c27443' : '#f1ab6b';
-            context.lineWidth = 0.65 + depth * 0.34;
-            context.beginPath();
-            context.moveTo(x, y);
-            context.lineTo(nx, ny);
-            context.stroke();
-            if (depth === 0) {
-                context.fillStyle = '#e49a56';
-                context.beginPath();
-                context.arc(nx, ny, 2.5, 0, Math.PI * 2);
-                context.fill();
-                return;
-            }
-            branch(nx, ny, length * 0.76, angle - 0.39, depth - 1);
-            branch(nx, ny, length * 0.69, angle + 0.51, depth - 1);
-        }
-
-        branch(150, 342, 91, 0, 5);
-        branch(150, 316, 72, -0.83, 4);
-        branch(150, 306, 78, 0.72, 4);
-        branch(150, 315, 46, Math.PI - 0.58, 3);
-        branch(150, 315, 48, Math.PI + 0.61, 3);
-    }, []);
-    return <canvas ref={canvas} width="300" height="430" aria-hidden="true" />;
-}
-
 function TvaCard() {
     const [rotation, setRotation] = React.useState(-16);
     const [moving, setMoving] = React.useState(false);
@@ -92,23 +53,8 @@ function TvaCard() {
                 }}
                 onLostPointerCapture={() => { drag.current = null; setMoving(false); }}>
                 <div className={'tva-model' + (moving ? ' is-moving' : '')} style={{ transform: 'rotateX(6deg) rotateY(' + rotation + 'deg) rotateZ(5deg)' }}>
-                    <div className="tva-face tva-front">
-                        <div className="tva-card-cap">
-                            <span>TIME VARIANCE AUTHORITY</span>
-                            <small>PERSONNEL IDENTIFICATION</small>
-                        </div>
-                        <div className="tva-card-monogram">TVA</div>
-                        <div className="tva-card-window">
-                            <div className="tva-silhouette"><span>SAMPLE PHOTO</span></div>
-                        </div>
-                        <span className="tva-card-name">COLLECTOR EDITION</span>
-                        <div className="tva-card-bottom"><span>VARIANT</span><i></i><span>YUZI</span></div>
-                    </div>
-                    <div className="tva-face tva-back">
-                        <span>TIME VARIANCE AUTHORITY</span>
-                        <TvaTree />
-                        <span>TIMELINE DIVISION</span>
-                    </div>
+                    <div className="tva-face tva-front" role="img" aria-label="Copper TVA card front with Loki portrait" aria-hidden={back} />
+                    <div className="tva-face tva-back" role="img" aria-label="Copper circuit tree on the back of the TVA card" aria-hidden={!back} />
                 </div>
             </div>
             <div className="tva-view-controls">
@@ -132,6 +78,7 @@ function TvaNav() {
 }
 
 function TvaCardShop() {
+    const [edition, setEdition] = React.useState('loki');
     const [photo, setPhoto] = React.useState('');
     const [photoName, setPhotoName] = React.useState('');
     const [receipt, setReceipt] = React.useState(readTvaReceipt);
@@ -182,7 +129,7 @@ function TvaCardShop() {
             const result = await tvaRequest('', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ...details, id: orderId.current, photo: photo.split(',')[1] })
+                body: JSON.stringify({ ...details, id: orderId.current, edition, photo: edition === 'custom' ? photo.split(',')[1] : undefined })
             });
             setReceipt(result);
             try { sessionStorage.setItem(TVA_RECEIPT_KEY, JSON.stringify(result)); } catch {}
@@ -203,11 +150,11 @@ function TvaCardShop() {
                     <div className="tva-copy">
                         <p className="tva-kicker">Yuzi Gallery / Collector Series</p>
                         <h1 id="tva-title">Your timeline.<br /><em>Your TVA card.</em></h1>
-                        <p className="tva-description">Get a TVA-inspired ID card printed with your portrait and a surprise pack of eight Marvel posters.</p>
-                        <div className="tva-price"><strong>₹170</strong><span>Custom PVC card + 8 random Marvel posters<br />India delivery included</span></div>
+                        <p className="tva-description">Choose the Loki card as shown, or print it with your own portrait. Both come with a surprise pack of eight Marvel posters.</p>
+                        <div className="tva-price"><strong>₹170</strong><span>PVC card + 8 random Marvel posters<br />India delivery included</span></div>
                         <button type="button" className="tva-primary" onClick={() => {
                             moveTo(phase);
-                        }}>{phase === 'payment' ? 'View payment details' : 'Customize my card'} <span aria-hidden="true">↓</span></button>
+                        }}>{phase === 'payment' ? 'View payment details' : 'Choose my card'} <span aria-hidden="true">↓</span></button>
                     </div>
                     <TvaCard />
                 </section>
@@ -215,22 +162,30 @@ function TvaCardShop() {
                 <section className="tva-order" ref={panel} tabIndex="-1" aria-labelledby="tva-form-heading">
                     <div className="tva-order-intro">
                         <p className="tva-kicker">TVA card + 8 Marvel posters</p>
-                        <h2 id="tva-form-heading">{phase === 'customize' ? 'Upload your photo' : phase === 'shipping' ? 'Shipping details' : 'Pay with UPI'}</h2>
-                        <p>{phase === 'customize' ? 'Use a clear, vertical passport-style photo. Face the camera in even lighting, with your whole head and shoulders visible against a plain background.'
+                        <h2 id="tva-form-heading">{phase === 'customize' ? 'Choose your card' : phase === 'shipping' ? 'Shipping details' : 'Pay with UPI'}</h2>
+                        <p>{phase === 'customize' ? 'Keep the Loki portrait shown in the 3D viewer, or upload your own for printing.'
                             : phase === 'shipping' ? 'We’ll use these details to deliver your card and eight posters.'
                             : 'Your order is saved. We’ll confirm it after checking your payment on WhatsApp.'}</p>
                     </div>
                     {phase === 'customize' && (
                         <form onSubmit={event => {
                             event.preventDefault();
-                            if (!photo) { setError('Add a passport-style portrait.'); return; }
+                            if (edition === 'custom' && !photo) { setError('Add a passport-style portrait.'); return; }
                             setError('');
                             moveTo('shipping');
                         }}>
-                            <label className="tva-field">Portrait photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
-                                <small>{photoBusy ? 'Preparing photo…' : photo ? 'Photo ready: ' + photoName : 'JPG, PNG or WebP, up to 10 MB. Upload a portrait only.'}</small>
-                                <small>We use your photo to print the card. The 3D preview shows a sample.</small>
-                            </label>
+                            <fieldset className="tva-field tva-editions">
+                                <legend>Card version</legend>
+                                <div>
+                                    <label><input type="radio" name="edition" checked={edition === 'loki'} onChange={() => { setEdition('loki'); setError(''); }} /><span>Loki Edition<small>Ready-made card with the Loki portrait</small></span></label>
+                                    <label><input type="radio" name="edition" checked={edition === 'custom'} onChange={() => { setEdition('custom'); setError(''); }} /><span>Custom Photo<small>Printed with your own portrait</small></span></label>
+                                </div>
+                            </fieldset>
+                            {edition === 'custom' && <label className="tva-field">Portrait photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
+                                <small>{photoBusy ? 'Preparing photo…' : photo ? 'Photo ready: ' + photoName : 'JPG, PNG or WebP, up to 10 MB.'}</small>
+                                <small>Use a vertical, passport-style photo. Face the camera in even light with your head and shoulders centered against a plain background.</small>
+                                <small>Your photo is used for printing. The 3D viewer always shows the Loki Edition.</small>
+                            </label>}
                             <div className="tva-posters">
                                 <strong>Eight random Marvel posters</strong>
                                 <small>Examples from the gallery. Each order receives eight different designs selected automatically.</small>
@@ -239,7 +194,7 @@ function TvaCardShop() {
                                 </div>
                             </div>
                             {error && <p className="tva-error" role="alert">{error}</p>}
-                            <button className="tva-primary" disabled={photoBusy}>Continue to shipping <span aria-hidden="true">→</span></button>
+                            <button className="tva-primary" disabled={edition === 'custom' && photoBusy}>Continue to shipping <span aria-hidden="true">→</span></button>
                         </form>
                     )}
                     {phase === 'shipping' && (
@@ -273,8 +228,9 @@ function TvaCardShop() {
                                 orderId.current = '';
                                 setReceipt(null);
                                 setPhotoName('');
+                                setEdition('loki');
                                 moveTo('customize');
-                            }}>Customize another card</button>
+                            }}>Order another card</button>
                         </div>
                     )}
                 </section>
