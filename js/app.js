@@ -692,7 +692,6 @@ function Checkout() {
         address: ''
     });
     const [showPaymentModal, setShowPaymentModal] = useState(false);
-    const [screenshot, setScreenshot] = useState(null);
     const [paymentMethod, setPaymentMethod] = useState('online');
 
     const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
@@ -705,17 +704,6 @@ function Checkout() {
             ...orderDetails,
             [e.target.name]: e.target.value
         });
-    };
-
-    const handleScreenshotUpload = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = (event) => {
-                setScreenshot(event.target.result);
-            };
-            reader.readAsDataURL(file);
-        }
     };
 
     const handlePlaceOrder = () => {
@@ -753,7 +741,7 @@ function Checkout() {
             total: total,
             customer: orderDetails,
             paymentMethod: paymentMethod,
-            status: paymentMethod === 'cod' ? 'pending' : 'confirmed'
+            status: 'pending'
         };
 
         // Save to localStorage
@@ -764,11 +752,6 @@ function Checkout() {
 
         clearCart();
 
-        // If paid online, redirect to WhatsApp with message
-        if (paymentMethod === 'online') {
-            const waMsg = encodeURIComponent(`Hey, I have paid for Order #${orderId}. Please check it.`);
-            window.open(`https://wa.me/917488468139?text=${waMsg}`, '_blank');
-        }
         // Redirect to order confirmation
         window.location.hash = `#order-confirmation/${orderId}`;
     };
@@ -891,7 +874,7 @@ function Checkout() {
             {/* Payment Modal */}
             {showPaymentModal && (
                 <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-lg max-w-md w-full p-6">
+                    <div className="bg-white rounded-lg max-w-md max-h-full overflow-y-auto w-full p-6">
                         <h2 className="text-xl font-bold mb-4">Complete Your Payment</h2>
 
                         {/* Payment method selection */}
@@ -917,25 +900,14 @@ function Checkout() {
                             {paymentMethod === 'online' ? (
                                 <>
                                     <p className="mb-4">Scan the QR code to pay ₹{total}</p>
-                                    <div className="bg-gray-200 p-4 inline-block rounded-lg mb-4">
-                                        <img src="qr.jpg" alt="QR Code" className="w-48 h-48" />
+                                    <div className="bg-gray-200 p-4 inline-block rounded-lg mb-2">
+                                        <img src="/qr.jpg" alt="Yuzi Gallery UPI payment QR code" className="w-48 h-48 object-contain" />
                                     </div>
-                                    <p className="text-sm text-gray-600 mb-4">After payment, take a screenshot and upload it below</p>
-
-                                    <div className="mb-4">
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">Upload Payment Screenshot</label>
-                                        <input
-                                            type="file"
-                                            accept="image/*"
-                                            onChange={handleScreenshotUpload}
-                                            className="w-full"
-                                        />
-                                        {screenshot && (
-                                            <div className="mt-2">
-                                                <img src={screenshot} alt="Payment proof" className="w-32 h-32 object-contain border" />
-                                            </div>
-                                        )}
-                                    </div>
+                                    <p className="mb-3 text-sm">
+                                        <a href="/qr.jpg" download className="text-blue-600 underline">Download QR code</a>
+                                        {' to scan from your gallery if your UPI app supports it.'}
+                                    </p>
+                                    <p className="text-sm text-gray-600 mb-4">After paying, take a screenshot. Tap “I Have Paid” to save your order, then send the screenshot on WhatsApp.</p>
                                 </>
                             ) : (
                                 <div className="mb-4 p-4 bg-yellow-50 rounded-lg">
@@ -958,20 +930,6 @@ function Checkout() {
                                 </button>
                             </div>
                         </div>
-
-                        {paymentMethod === 'online' && (
-                            <div className="text-center mt-4">
-                                <a
-                                    href={`https://wa.me/917488468139?text=Hi, I paid for Order #ORD${Date.now()}. Amount: ₹${total}. Please confirm.`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center text-blue-600 hover:underline"
-                                >
-                                    <i className="fab fa-whatsapp text-2xl mr-2"></i>
-                                    Contact on WhatsApp for Verification
-                                </a>
-                            </div>
-                        )}
                     </div>
                 </div>
             )}
@@ -992,6 +950,9 @@ function OrderConfirmation({ orderId }) {
         );
     }
 
+    const awaitsVerification = order.paymentMethod === 'online' && order.status === 'pending';
+    const paymentMessage = encodeURIComponent(`Hi Yuzi Gallery, I have paid ₹${order.total} for Order #${order.id}. I am attaching my payment screenshot for verification.`);
+
     return (
         <div className="max-w-4xl mx-auto p-4">
             <div className="bg-white rounded-lg shadow-md p-6 text-center">
@@ -999,7 +960,19 @@ function OrderConfirmation({ orderId }) {
                     <i className="fas fa-check-circle"></i>
                 </div>
                 <h1 className="text-2xl font-bold mb-2">Order Placed Successfully!</h1>
-                <p className="text-gray-600 mb-6">Thank you for your purchase. Your order has been confirmed.</p>
+                <p className="text-gray-600 mb-6">
+                    {awaitsVerification ? 'Payment verification is pending. Open WhatsApp and attach your screenshot to the prefilled message.' : 'Thank you for your order.'}
+                </p>
+                {awaitsVerification && (
+                    <a
+                        href={`https://wa.me/917488468139?text=${paymentMessage}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-block bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700 mb-6"
+                    >
+                        Send Payment Screenshot on WhatsApp
+                    </a>
+                )}
 
                 <div className="bg-gray-50 rounded-lg p-4 max-w-md mx-auto mb-6">
                     <h2 className="font-semibold mb-4">Order Details</h2>
@@ -1137,7 +1110,11 @@ function MyOrders() {
                                 </div>
                                 <div className="text-right">
                                     <p className="font-semibold">₹{order.total}</p>
-                                    <p className="text-green-600 text-sm">Confirmed</p>
+                                    {order.paymentMethod === 'online' && order.status === 'pending' ? (
+                                        <a href={`#order-confirmation/${order.id}`} className="block text-blue-600 text-sm hover:underline">Payment verification pending</a>
+                                    ) : (
+                                        <p className="text-green-600 text-sm">Confirmed</p>
+                                    )}
                                     <button
                                         className="ml-2 mt-2 bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded text-xs"
                                         onClick={() => handleCancelOrder(order.id)}
