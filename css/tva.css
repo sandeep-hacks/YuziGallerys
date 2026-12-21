@@ -5,10 +5,26 @@
     --muted: #c6b5a3;
     --copper: #ec9b5e;
     --line: #49372a;
+    --nav-surface: #191713;
+    --focus-ring: #ffc393;
+    --error-text: #ffad9d;
+    --success-text: #b1e2ad;
     color: var(--paper);
     background: var(--ink);
     min-height: 100vh;
     font-family: "Inter", system-ui, sans-serif;
+}
+[data-shop-theme="light"] .tva-page {
+    --ink: #fbf4e9;
+    --panel: #fffaf3;
+    --paper: #2b201b;
+    --muted: #635249;
+    --copper: #8a421f;
+    --line: #d8bfac;
+    --nav-surface: #f5e8d9;
+    --focus-ring: #995128;
+    --error-text: #992f28;
+    --success-text: #2d6137;
 }
 body:has(.tva-page) #free-delivery-marquee { display: none; }
 body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
@@ -19,7 +35,7 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
     min-height: 76px;
     padding: 0 max(5vw, calc((100% - 1280px) / 2));
     border-bottom: 1px solid var(--line);
-    background: #191713;
+    background: var(--nav-surface);
 }
 .tva-brand {
     display: inline-flex;
@@ -79,12 +95,12 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
     text-decoration: none;
     text-align: center;
 }
-.tva-primary { background: var(--copper); color: #20150e; }
+.tva-primary { background: #ec9b5e; color: #20150e; }
 .tva-primary:hover { background: #ffc393; }
-.tva-secondary { border-color: var(--line); color: var(--paper); }
+.tva-secondary { border-color: var(--line); color: var(--paper); background: transparent; }
 .tva-secondary:hover { border-color: var(--copper); }
 .tva-page button:disabled { opacity: .55; cursor: wait; }
-.tva-page :is(a, button, input, textarea):focus-visible { outline: 2px solid #ffc393; outline-offset: 4px; }
+.tva-page :is(a, button, input, textarea):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .tva-viewer {
     isolation: isolate;
     overflow: hidden;
@@ -145,7 +161,7 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
 .tva-front { transform: translateZ(2px); background-position: 3.4% 50%; }
 .tva-back { transform: rotateY(180deg) translateZ(2px); background-position: 96% 50%; }
 .tva-view-controls { position: absolute; inset: auto 1.2rem 1rem; display: flex; justify-content: space-between; align-items: center; gap: .8rem; color: #edc4a2; font: 400 .72rem "Space Mono", monospace; }
-.tva-view-controls button { padding: .55rem .7rem; border: 1px solid #96603d; border-radius: 4px; background: #241a14; }
+.tva-view-controls button { padding: .55rem .7rem; border: 1px solid #96603d; border-radius: 4px; background: #241a14; color: #edc4a2; }
 .tva-view-controls button:hover { border-color: var(--copper); }
 .tva-order {
     display: grid;
@@ -182,7 +198,7 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
 .tva-subtotal { width: 100%; display: flex; justify-content: space-between; padding: .8rem 0; border-top: 1px solid var(--line); color: var(--muted); }
 .tva-subtotal strong { color: var(--paper); }
 .tva-actions { display: flex; gap: .55rem; flex-wrap: wrap; align-items: center; }
-.tva-error { color: #ffad9d; }
+.tva-error { color: var(--error-text); }
 .tva-payment { display: grid; justify-items: start; gap: 1rem; }
 .tva-celebration {
     position: relative;
@@ -230,8 +246,8 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
 .tva-history-order h2 { font-size: 1.15rem; font-weight: 700; margin-bottom: .35rem; }
 .tva-history-meta { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; font-size: .85rem; }
 .tva-history-status { border-radius: 4px; padding: .25rem .55rem; color: var(--copper); background: #ec9b5e17; }
-.tva-history-status[data-state="confirmed"] { color: #b1e2ad; background: #76b47619; }
-.tva-history-status[data-state="cancelled"] { color: #ffad9d; background: #ffad9d18; }
+.tva-history-status[data-state="confirmed"] { color: var(--success-text); background: #76b47619; }
+.tva-history-status[data-state="cancelled"] { color: var(--error-text); background: #ffad9d18; }
 .tva-status { display: inline-block; color: var(--copper) !important; font-weight: 700; font-size: .82rem; }
 .tva-order-id { overflow-wrap: anywhere; font: 400 .8rem "Space Mono", monospace; }
 .tva-qr { background: white; padding: .42rem; border-radius: 5px; object-fit: contain; }
@@ -249,7 +265,7 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
     .tva-nav { min-height: 63px; gap: .5rem; }
     .tva-brand { font-size: .65rem; gap: .42rem; letter-spacing: .09em; }
     .tva-brand > span { width: 1.6rem; height: 1.6rem; }
-    .tva-nav nav { font-size: .75rem; gap: .8rem; }
+    .tva-nav nav { font-size: .75rem; gap: clamp(.37rem, 2vw, .8rem); }
     .tva-hero, .tva-order { grid-template-columns: 1fr; gap: 1.3rem; }
     .tva-hero { padding-top: 2rem; }
     .tva-description { font-size: .91rem; margin: 1rem 0; }
