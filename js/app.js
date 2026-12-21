@@ -125,6 +125,7 @@ function Navbar() {
 
 
                     <div className="flex items-center">
+                        <a href="#cards" className="text-amber-800 font-bold text-xs sm:text-sm px-2 whitespace-nowrap">TVA Cards</a>
                         <a id="cart-link" href="#cart" className="text-gray-700 hover:text-blue-600 p-2 relative">
                             <i id="cart-icon" className="fas fa-shopping-cart text-lg"></i>
                             {cartCount > 0 && (
@@ -2311,7 +2312,7 @@ function Home() {
 }
 
 function App() {
-    const [currentView, setCurrentView] = useState('home');
+    const [currentView, setCurrentView] = useState('cards');
     const [routeParam, setRouteParam] = useState(null);
     const [activeCategory, setActiveCategory] = useState(null);
 
@@ -2319,7 +2320,11 @@ function App() {
         const handleHashChange = () => {
             const hash = window.location.hash.substring(1);
 
-            if (hash === '' || hash === 'shop') {
+            if (hash === '' || hash === 'cards') {
+                setCurrentView('cards');
+            } else if (hash === 'card-admin') {
+                setCurrentView('card-admin');
+            } else if (hash === 'posters' || hash === 'home' || hash === 'shop') {
                 setCurrentView('home');
                 setRouteParam(null);
                 setActiveCategory(null);
@@ -2394,6 +2399,7 @@ function App() {
     return (
         <CartProvider>
             <div className="min-h-screen flex flex-col">
+                {currentView === 'cards' ? <TvaCardShop /> : currentView === 'card-admin' ? <TvaAdmin /> : <>
                 <Navbar />
                 <main className="flex-grow">
                     {renderView()}
@@ -2439,6 +2445,7 @@ function App() {
                         </div>
                     </div>
                 </footer>
+                </>}
             </div>
         </CartProvider>
     );
