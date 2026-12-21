@@ -1,4 +1,5 @@
 const TVA_TAB = 'TVA Orders';
+const TVA_ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TVA_HEADERS = ['Order ID', 'Received', 'Name', 'Phone', 'Address', 'Pincode', 'Total (INR)',
   'Payment status', 'Portrait in Drive', '8 Marvel poster URLs', 'Email sent at', 'Card version', 'Payment method'];
 
@@ -46,7 +47,14 @@ function doPost(e) {
   try {
     if (!expected || !e || !e.postData || e.postData.contents.length > 430000) return output({ ok: false });
     const data = JSON.parse(e.postData.contents);
-    if (!data || data.token !== expected || !data.order) return output({ ok: false });
+    if (!data || data.token !== expected) return output({ ok: false });
+    if (data.action === 'status') {
+      const ids = data.ids;
+      if (!Array.isArray(ids) || !ids.length || ids.length > 25 ||
+          ids.some(id => typeof id !== 'string' || !TVA_ORDER_ID.test(id))) return output({ ok: false });
+      return output({ ok: true, orders: tvaOrderStatuses(tvaOrderSheet(settings), new Set(ids)) });
+    }
+    if (!data.order) return output({ ok: false });
     const order = data.order;
     const method = order.paymentMethod === undefined ? 'upi' : order.paymentMethod;
     if (method !== 'upi' && method !== 'cod') return output({ ok: false });
@@ -93,6 +101,23 @@ function doPost(e) {
 
 function tvaOrderSheet(settings) {
   return SpreadsheetApp.openById(settings.getProperty('TVA_ORDER_SHEET_ID')).getSheetByName(TVA_TAB);
+}
+
+function tvaOrderStatuses(sheet, ids) {
+  const count = sheet.getLastRow() - 1;
+  if (count < 1) return [];
+  const matches = sheet.getRange(2, 1, count).createTextFinder([...ids].join('|'))
+    .useRegularExpression(true).matchEntireCell(true).findAll();
+  return matches.map(cell => {
+    const row = cell.getRow();
+    const [id, received] = sheet.getRange(row, 1, 1, 2).getValues()[0];
+    const [amount, status] = sheet.getRange(row, 7, 1, 2).getValues()[0];
+    const [edition, paymentMethod] = sheet.getRange(row, 12, 1, 2).getValues()[0];
+    const state = status === 'Confirmed' ? 'confirmed' : status === 'Cancelled' ? 'cancelled' : 'pending';
+    return { id, createdAt: received instanceof Date ? received.toISOString() : null,
+      amount, state, paymentMethod: paymentMethod === 'COD' ? 'cod' : 'upi',
+      edition: edition === 'Loki Edition' ? 'loki' : edition === 'Custom Photo' ? 'custom' : null };
+  });
 }
 
 function tvaText(value) {
