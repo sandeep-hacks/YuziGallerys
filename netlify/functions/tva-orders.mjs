@@ -1,6 +1,6 @@
 import marvelPosters from '../generated/marvel-posters.json' with { type: 'json' };
 
-const PRICE = 170;
+const PRICES = { upi: 170, cod: 190 };
 const WHATSAPP = '917488468139';
 const QR_URL = 'https://ik.imagekit.io/gbhkmaml0k/Anime%20Movies/qr.png?updatedAt=1759079056580';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -9,12 +9,13 @@ function json(data, status = 200) {
     return Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-function paymentDetails(id, amount) {
+function paymentDetails(id, amount, paymentMethod) {
+    if (paymentMethod === 'cod') return { id, amount, paymentMethod };
     const message = 'Hi Yuzi Gallery, I have paid ₹' + amount + ' for TVA order ' + id
         + '. I am attaching my payment screenshot for confirmation.';
     const upiId = process.env.TVA_UPI_ID;
     return {
-        id, amount,
+        id, amount, paymentMethod,
         qr: process.env.TVA_QR_URL || QR_URL,
         whatsapp: 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(message),
         upi: upiId ? 'upi://pay?' + new URLSearchParams({ pa: upiId, pn: 'Yuzi Gallery', am: String(amount), cu: 'INR' }) : null
@@ -27,7 +28,7 @@ function randomPosterPack() {
 }
 
 function orderFrom(body) {
-    const { id, edition, photo } = body;
+    const { id, edition, photo, paymentMethod = 'upi' } = body;
     const read = (key) => typeof body[key] === 'string' ? body[key].trim() : '';
     const name = read('customer_name');
     const phone = read('phone');
@@ -36,7 +37,8 @@ function orderFrom(body) {
 
     if (typeof id !== 'string' || !UUID.test(id) || !name || name.length > 80) return null;
     if (!/^[6-9][0-9]{9}$/.test(phone) || !/^[1-9][0-9]{5}$/.test(pincode) || address.length < 8 || address.length > 360) return null;
-    const order = { id, name, phone, address, pincode, edition, posters: randomPosterPack(), amount: PRICE };
+    if (paymentMethod !== 'upi' && paymentMethod !== 'cod') return null;
+    const order = { id, name, phone, address, pincode, edition, paymentMethod, posters: randomPosterPack(), amount: PRICES[paymentMethod] };
     if (edition === 'loki') return order;
     if (edition !== 'custom') return null;
     if (typeof photo !== 'string' || photo.length > 400000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(photo)) return null;
@@ -69,11 +71,12 @@ export default async function handler(request) {
         });
         if (!response.ok) throw new Error('Order sync failed');
         const result = await response.json();
-        if (!result.ok || result.id !== order.id || !Number.isSafeInteger(result.amount) || result.amount <= 0) {
+        const paymentMethod = result.paymentMethod || 'upi';
+        if (!result.ok || result.id !== order.id || !Object.hasOwn(PRICES, paymentMethod) || result.amount !== PRICES[paymentMethod]) {
             throw new Error('No order acknowledgement');
         }
         if (result.confirmed) return json({ error: 'This order has already been confirmed.' }, 409);
-        return json(paymentDetails(order.id, result.amount), 201);
+        return json(paymentDetails(order.id, result.amount, paymentMethod), 201);
     } catch {
         return json({ error: 'We couldn’t verify the saved order. Please retry before paying.' }, 502);
     }
