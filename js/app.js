@@ -2316,7 +2316,6 @@ function App() {
     const [currentView, setCurrentView] = useState('cards');
     const [routeParam, setRouteParam] = useState(null);
     const [activeCategory, setActiveCategory] = useState(null);
-    const isTvaView = currentView === 'cards' || currentView === 'tva-orders';
 
     useEffect(() => {
         const handleHashChange = () => {
@@ -2399,7 +2398,7 @@ function App() {
     };
 
     return (
-        <ShopThemeProvider defaultTheme={isTvaView ? 'dark' : 'light'}>
+        <ShopThemeProvider defaultTheme="light">
         <CartProvider>
             <div className="min-h-screen flex flex-col">
                 {currentView === 'cards' ? <TvaCardShop /> : currentView === 'tva-orders' ? <TvaOrderHistory /> : <>
