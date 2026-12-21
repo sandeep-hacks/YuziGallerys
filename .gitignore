@@ -1,3 +1,4 @@
 dist/
 .netlify/
 .env*
+netlify/generated/
