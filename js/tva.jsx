@@ -4,7 +4,7 @@ const TVA_HISTORY_KEY = 'yuziTvaOrderRefs';
 const TVA_BASE_PRICE = 170;
 const TVA_COD_FEE = 20;
 const TVA_SAMPLE_POSTERS = Array.from({ length: 8 }, (_, index) =>
-    `assets/tva-poster-${String(index + 1).padStart(2, '0')}.jpg`
+    `/assets/tva-poster-${String(index + 1).padStart(2, '0')}.jpg`
 );
 const SHOP_THEME_KEY = 'yuziShopTheme';
 const ShopThemeContext = React.createContext(null);
@@ -146,11 +146,11 @@ function TvaCard() {
 function TvaNav({ page = 'cards' }) {
     return (
         <header className="tva-nav">
-            <a href="#cards" className="tva-brand"><span aria-hidden="true">Y</span> YUZI GALLERY</a>
+            <a href="/" className="tva-brand"><span aria-hidden="true">Y</span> YUZI GALLERY</a>
             <nav aria-label="Shop sections">
-                <a href="#cards" aria-current={page === 'cards' ? 'page' : undefined}>TVA Cards</a>
-                <a href="#posters">Posters <span aria-hidden="true">↗</span></a>
-                <a href="#tva-orders" aria-current={page === 'orders' ? 'page' : undefined}>Orders</a>
+                <a href="/" aria-current={page === 'cards' ? 'page' : undefined}>TVA Cards</a>
+                <a href="/posters/">Posters <span aria-hidden="true">↗</span></a>
+                <a href="/#tva-orders" aria-current={page === 'orders' ? 'page' : undefined}>Orders</a>
                 <ShopThemeSwitch />
             </nav>
         </header>
@@ -320,8 +320,8 @@ function TvaCardShop() {
                 <section className="tva-hero" aria-labelledby="tva-title">
                     <div className="tva-copy">
                         <p className="tva-kicker">Yuzi Gallery / Collector Series</p>
-                        <h1 id="tva-title">Your timeline.<br /><em>Your TVA card.</em></h1>
-                        <p className="tva-description">Choose the Loki card as shown, or print it with your own portrait. Both come with a surprise pack of eight Marvel posters.</p>
+                        <h1 id="tva-title">Loki TVA ID Card<br /><em>or your own photo.</em></h1>
+                        <p className="tva-description">Choose the ready-made Loki Edition or a Loki-inspired PVC card printed with your portrait. Both include eight random Marvel posters.</p>
                         <div className="tva-price"><strong>₹170</strong><span>PVC card + 8 random Marvel posters<br />India delivery included</span></div>
                         <button type="button" className="tva-primary" onClick={() => {
                             moveTo(phase);
@@ -422,7 +422,7 @@ function TvaCardShop() {
                         </div>
                     )}
                 </section>
-                <a className="tva-posters-link" href="#posters"><span>Posters</span><span>Explore the full gallery <span aria-hidden="true">↗</span></span></a>
+                <a className="tva-posters-link" href="/posters/"><span>Posters</span><span>Explore the full gallery <span aria-hidden="true">↗</span></span></a>
             </main>
             <footer className="tva-footer"><span>Yuzi Gallery</span><span>Fan-made collectible. Unaffiliated with Marvel or Disney.</span></footer>
         </div>
