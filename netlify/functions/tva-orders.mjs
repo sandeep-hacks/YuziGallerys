@@ -22,6 +22,18 @@ function paymentDetails(id, amount, paymentMethod) {
     };
 }
 
+async function readStatuses(send, ids) {
+    if (!Array.isArray(ids) || !ids.length || ids.length > 25 || ids.some(id => typeof id !== 'string' || !UUID.test(id))) {
+        return json({ error: 'Invalid order references.' }, 400);
+    }
+    const requested = new Set(ids);
+    const result = await send({ action: 'status', ids: [...requested] });
+    if (!result.ok || !Array.isArray(result.orders)) throw new Error('No order status response');
+    const orders = result.orders.filter(order => requested.has(order.id) && ['pending', 'confirmed', 'cancelled'].includes(order.state))
+        .map(({ id, createdAt, amount, state, paymentMethod, edition }) => ({ id, createdAt, amount, state, paymentMethod, edition }));
+    return json({ orders });
+}
+
 function randomPosterPack() {
     const remaining = [...marvelPosters];
     return Array.from({ length: 8 }, () => remaining.splice(Math.floor(Math.random() * remaining.length), 1)[0]);
@@ -54,23 +66,28 @@ export default async function handler(request) {
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url || '') || !token) {
         return json({ error: 'Online ordering is not available yet.' }, 503);
     }
+    const statusLookup = new URL(request.url).searchParams.get('action') === 'status';
+    const send = async payload => {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, ...payload }),
+            signal: AbortSignal.timeout(22000)
+        });
+        if (!response.ok) throw new Error('Order service unavailable');
+        return response.json();
+    };
 
     try {
         const raw = await request.text();
         if (raw.length > 405000) return json({ error: 'The upload is too large.' }, 413);
         let body;
         try { body = JSON.parse(raw); } catch { return json({ error: 'Invalid request.' }, 400); }
+        if (statusLookup) return await readStatuses(send, body?.ids);
         const order = body && typeof body === 'object' && !Array.isArray(body) ? orderFrom(body) : null;
         if (!order) return json({ error: 'Check your portrait and shipping details.' }, 400);
 
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token, order }),
-            signal: AbortSignal.timeout(22000)
-        });
-        if (!response.ok) throw new Error('Order sync failed');
-        const result = await response.json();
+        const result = await send({ order });
         const paymentMethod = result.paymentMethod || 'upi';
         if (!result.ok || result.id !== order.id || !Object.hasOwn(PRICES, paymentMethod) || result.amount !== PRICES[paymentMethod]) {
             throw new Error('No order acknowledgement');
@@ -78,7 +95,7 @@ export default async function handler(request) {
         if (result.confirmed) return json({ error: 'This order has already been confirmed.' }, 409);
         return json(paymentDetails(order.id, result.amount, paymentMethod), 201);
     } catch {
-        return json({ error: 'We couldn’t verify the saved order. Please retry before paying.' }, 502);
+        return json({ error: statusLookup ? 'Order status is temporarily unavailable.' : 'We couldn’t verify the saved order. Please retry before paying.' }, 502);
     }
 }
 
