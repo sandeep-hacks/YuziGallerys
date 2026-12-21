@@ -27,7 +27,7 @@ function randomPosterPack() {
 }
 
 function orderFrom(body) {
-    const { id, photo } = body;
+    const { id, edition, photo } = body;
     const read = (key) => typeof body[key] === 'string' ? body[key].trim() : '';
     const name = read('customer_name');
     const phone = read('phone');
@@ -36,10 +36,13 @@ function orderFrom(body) {
 
     if (typeof id !== 'string' || !UUID.test(id) || !name || name.length > 80) return null;
     if (!/^[6-9][0-9]{9}$/.test(phone) || !/^[1-9][0-9]{5}$/.test(pincode) || address.length < 8 || address.length > 360) return null;
+    const order = { id, name, phone, address, pincode, edition, posters: randomPosterPack(), amount: PRICE };
+    if (edition === 'loki') return order;
+    if (edition !== 'custom') return null;
     if (typeof photo !== 'string' || photo.length > 400000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(photo)) return null;
     const bytes = Buffer.from(photo, 'base64');
     if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) return null;
-    return { id, name, phone, address, pincode, photo, posters: randomPosterPack(), amount: PRICE };
+    return { ...order, photo };
 }
 
 export default async function handler(request) {
