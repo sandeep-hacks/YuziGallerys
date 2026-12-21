@@ -1,11 +1,6 @@
-const TVA_POSTERS = [
-    { id: '01', name: 'Poster 01', category: 'Marvels', position: 0 },
-    { id: '02', name: 'Poster 02', category: 'Marvels', position: 1 },
-    { id: '03', name: 'Poster 03', category: 'Marvels', position: 2 }
-];
-
 const TVA_API = '/api/tva-orders';
 const TVA_RECEIPT_KEY = 'yuziTvaReceipt';
+const TVA_SAMPLE_POSTERS = [...new Set(categoryImages.Marvels)].slice(0, 8);
 
 function readTvaReceipt() {
     try { return JSON.parse(sessionStorage.getItem(TVA_RECEIPT_KEY) || 'null'); }
@@ -14,7 +9,6 @@ function readTvaReceipt() {
 
 async function tvaRequest(query = '', options = {}) {
     const response = await fetch(TVA_API + query, options);
-    if (response.ok && response.headers.get('Content-Type')?.startsWith('image/')) return response.blob();
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'The order service is unavailable. Please try again.');
     return data;
@@ -27,7 +21,7 @@ async function tvaPortrait(file) {
     const bitmap = await createImageBitmap(file);
     const canvas = document.createElement('canvas');
     canvas.width = 420;
-    canvas.height = 510;
+    canvas.height = 540;
     const width = Math.min(bitmap.width, bitmap.height * canvas.width / canvas.height);
     const height = Math.min(bitmap.height, bitmap.width * canvas.height / canvas.width);
     const context = canvas.getContext('2d');
@@ -77,11 +71,10 @@ function TvaTree() {
     return <canvas ref={canvas} width="300" height="430" aria-hidden="true" />;
 }
 
-function TvaCard({ photo, name, focusFront }) {
+function TvaCard() {
     const [rotation, setRotation] = React.useState(-16);
     const [moving, setMoving] = React.useState(false);
     const drag = React.useRef(null);
-    React.useEffect(() => setRotation(-16), [focusFront]);
     const back = Math.cos(rotation * Math.PI / 180) < 0;
 
     return (
@@ -106,9 +99,9 @@ function TvaCard({ photo, name, focusFront }) {
                         </div>
                         <div className="tva-card-monogram">TVA</div>
                         <div className="tva-card-window">
-                            {photo ? <img src={photo} alt="Your card portrait" /> : <div className="tva-silhouette"><span>YOUR PHOTO</span></div>}
+                            <div className="tva-silhouette"><span>SAMPLE PHOTO</span></div>
                         </div>
-                        <span className="tva-card-name">{name.trim() || 'YOUR NAME'}</span>
+                        <span className="tva-card-name">COLLECTOR EDITION</span>
                         <div className="tva-card-bottom"><span>VARIANT</span><i></i><span>YUZI</span></div>
                     </div>
                     <div className="tva-face tva-back">
@@ -126,12 +119,12 @@ function TvaCard({ photo, name, focusFront }) {
     );
 }
 
-function TvaNav({ active = 'cards' }) {
+function TvaNav() {
     return (
         <header className="tva-nav">
             <a href="#cards" className="tva-brand"><span aria-hidden="true">Y</span> YUZI GALLERY</a>
             <nav aria-label="Shop sections">
-                <a href="#cards" aria-current={active === 'cards' ? 'page' : undefined}>TVA Cards</a>
+                <a href="#cards" aria-current="page">TVA Cards</a>
                 <a href="#posters">Posters <span aria-hidden="true">↗</span></a>
             </nav>
         </header>
@@ -139,12 +132,10 @@ function TvaNav({ active = 'cards' }) {
 }
 
 function TvaCardShop() {
-    const [name, setName] = React.useState('');
     const [photo, setPhoto] = React.useState('');
-    const [poster, setPoster] = React.useState('01');
+    const [photoName, setPhotoName] = React.useState('');
     const [receipt, setReceipt] = React.useState(readTvaReceipt);
     const [phase, setPhase] = React.useState(() => receipt ? 'payment' : 'customize');
-    const [previewTick, setPreviewTick] = React.useState(0);
     const [photoBusy, setPhotoBusy] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
     const [error, setError] = React.useState('');
@@ -171,7 +162,7 @@ function TvaCardShop() {
             const portrait = await tvaPortrait(file);
             if (request === photoRequest.current) {
                 setPhoto(portrait);
-                setPreviewTick(value => value + 1);
+                setPhotoName(file.name);
             }
         } catch (err) {
             if (request === photoRequest.current) setError(err.message || 'Choose another portrait.');
@@ -191,7 +182,7 @@ function TvaCardShop() {
             const result = await tvaRequest('', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ...details, id: orderId.current, card_name: name, poster, photo: photo.split(',')[1] })
+                body: JSON.stringify({ ...details, id: orderId.current, photo: photo.split(',')[1] })
             });
             setReceipt(result);
             try { sessionStorage.setItem(TVA_RECEIPT_KEY, JSON.stringify(result)); } catch {}
@@ -212,53 +203,48 @@ function TvaCardShop() {
                     <div className="tva-copy">
                         <p className="tva-kicker">Yuzi Gallery / Collector Series</p>
                         <h1 id="tva-title">Your timeline.<br /><em>Your TVA card.</em></h1>
-                        <p className="tva-description">Make the timeline yours with a personalized TVA-inspired ID card. Add your name and photo, then pick a poster to go with it.</p>
-                        <div className="tva-price"><strong>₹170</strong><span>Custom PVC card + poster<br />India delivery included</span></div>
+                        <p className="tva-description">Get a TVA-inspired ID card printed with your portrait and a surprise pack of eight Marvel posters.</p>
+                        <div className="tva-price"><strong>₹170</strong><span>Custom PVC card + 8 random Marvel posters<br />India delivery included</span></div>
                         <button type="button" className="tva-primary" onClick={() => {
                             moveTo(phase);
                         }}>{phase === 'payment' ? 'View payment details' : 'Customize my card'} <span aria-hidden="true">↓</span></button>
                     </div>
-                    <TvaCard photo={photo} name={name} focusFront={previewTick} />
+                    <TvaCard />
                 </section>
 
                 <section className="tva-order" ref={panel} tabIndex="-1" aria-labelledby="tva-form-heading">
                     <div className="tva-order-intro">
-                        <p className="tva-kicker">TVA card + poster</p>
-                        <h2 id="tva-form-heading">{phase === 'customize' ? 'Make it yours.' : phase === 'shipping' ? 'Shipping details' : 'Pay with UPI'}</h2>
-                        <p>{phase === 'customize' ? 'Your photo and card name appear in the preview as you customize.'
-                            : phase === 'shipping' ? 'We’ll use these details to deliver your card and poster.'
+                        <p className="tva-kicker">TVA card + 8 Marvel posters</p>
+                        <h2 id="tva-form-heading">{phase === 'customize' ? 'Upload your photo' : phase === 'shipping' ? 'Shipping details' : 'Pay with UPI'}</h2>
+                        <p>{phase === 'customize' ? 'Use a clear, vertical passport-style photo. Face the camera in even lighting, with your whole head and shoulders visible against a plain background.'
+                            : phase === 'shipping' ? 'We’ll use these details to deliver your card and eight posters.'
                             : 'Your order is saved. We’ll confirm it after checking your payment on WhatsApp.'}</p>
                     </div>
                     {phase === 'customize' && (
                         <form onSubmit={event => {
                             event.preventDefault();
-                            if (!name.trim() || !photo) { setError('Enter your card name and add a portrait.'); return; }
+                            if (!photo) { setError('Add a passport-style portrait.'); return; }
                             setError('');
                             moveTo('shipping');
                         }}>
-                            <label className="tva-field">Name on card<input maxLength="28" required value={name} placeholder="e.g. Alex Rivera" onChange={event => setName(event.target.value)} /></label>
                             <label className="tva-field">Portrait photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
-                                <small>{photoBusy ? 'Preparing photo…' : photo ? 'Photo ready. Choose another file to replace it.' : 'JPG, PNG or WebP. Your photo stays private.'}</small>
+                                <small>{photoBusy ? 'Preparing photo…' : photo ? 'Photo ready: ' + photoName : 'JPG, PNG or WebP, up to 10 MB. Upload a portrait only.'}</small>
+                                <small>We use your photo to print the card. The 3D preview shows a sample.</small>
                             </label>
-                            <fieldset className="tva-posters">
-                                <legend>Choose your combo poster</legend>
-                                <div className="tva-poster-options">
-                                    {TVA_POSTERS.map(item => (
-                                        <label key={item.id} className={poster === item.id ? 'selected' : ''}>
-                                            <input type="radio" name="poster" value={item.id} checked={poster === item.id} onChange={() => setPoster(item.id)} />
-                                            <img src={item.image || categoryImages[item.category]?.[item.position]} alt="" loading="lazy" />
-                                            <span>{item.name}</span>
-                                        </label>
-                                    ))}
+                            <div className="tva-posters">
+                                <strong>Eight random Marvel posters</strong>
+                                <small>Examples from the gallery. Each order receives eight different designs selected automatically.</small>
+                                <div className="tva-poster-options" aria-hidden="true">
+                                    {TVA_SAMPLE_POSTERS.map(image => <img key={image} src={image} alt="" loading="lazy" />)}
                                 </div>
-                            </fieldset>
+                            </div>
                             {error && <p className="tva-error" role="alert">{error}</p>}
                             <button className="tva-primary" disabled={photoBusy}>Continue to shipping <span aria-hidden="true">→</span></button>
                         </form>
                     )}
                     {phase === 'shipping' && (
                         <form onSubmit={saveOrder}>
-                            <label className="tva-field">Recipient name<input name="customer_name" autoComplete="shipping name" defaultValue={name} required maxLength="80" /></label>
+                            <label className="tva-field">Recipient name<input name="customer_name" autoComplete="shipping name" required maxLength="80" /></label>
                             <div className="tva-field-row">
                                 <label className="tva-field">Mobile number<input name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" pattern="[6-9][0-9]{9}" maxLength="10" required /></label>
                                 <label className="tva-field">Pincode<input name="pincode" inputMode="numeric" autoComplete="shipping postal-code" pattern="[1-9][0-9]{5}" maxLength="6" required /></label>
@@ -286,8 +272,7 @@ function TvaCardShop() {
                                 try { sessionStorage.removeItem(TVA_RECEIPT_KEY); } catch {}
                                 orderId.current = '';
                                 setReceipt(null);
-                                setName('');
-                                setPoster('01');
+                                setPhotoName('');
                                 moveTo('customize');
                             }}>Customize another card</button>
                         </div>
@@ -296,111 +281,6 @@ function TvaCardShop() {
                 <a className="tva-posters-link" href="#posters"><span>Posters</span><span>Explore the full gallery <span aria-hidden="true">↗</span></span></a>
             </main>
             <footer className="tva-footer"><span>Yuzi Gallery</span><span>Fan-made collectible. Unaffiliated with Marvel or Disney.</span></footer>
-        </div>
-    );
-}
-
-function TvaAdmin() {
-    const [token, setToken] = React.useState('');
-    const [orders, setOrders] = React.useState(null);
-    const [page, setPage] = React.useState(0);
-    const [more, setMore] = React.useState(false);
-    const [error, setError] = React.useState('');
-    const [busy, setBusy] = React.useState(false);
-    const [portrait, setPortrait] = React.useState(null);
-    const portraitUrl = React.useRef('');
-    React.useEffect(() => () => URL.revokeObjectURL(portraitUrl.current), []);
-
-    function clearPortrait() {
-        URL.revokeObjectURL(portraitUrl.current);
-        portraitUrl.current = '';
-        setPortrait(null);
-    }
-
-    async function run(action) {
-        setError('');
-        setBusy(true);
-        try { await action(); }
-        catch (err) { setError(err.message); }
-        finally { setBusy(false); }
-    }
-
-    function authorized(accessToken, method = 'GET') {
-        return { method, headers: { Authorization: 'Bearer ' + accessToken } };
-    }
-
-    async function load(accessToken, nextPage) {
-        const data = await tvaRequest('?action=list&page=' + nextPage, authorized(accessToken));
-        setOrders(data.orders);
-        setMore(data.more);
-        setPage(nextPage);
-    }
-
-    function signIn(event) {
-        event.preventDefault();
-        const credentials = Object.fromEntries(new FormData(event.currentTarget));
-        run(async () => {
-            const session = await tvaRequest('?action=login', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(credentials)
-            });
-            await load(session.token, 0);
-            setToken(session.token);
-        });
-    }
-
-    return (
-        <div className="tva-page">
-            <TvaNav active="admin" />
-            <main className="tva-main tva-admin">
-                <h1>Card orders</h1>
-                {error && <p className="tva-error" role="alert">{error}</p>}
-                {!token ? (
-                    <form onSubmit={signIn}>
-                        <label className="tva-field">Seller email<input type="email" name="email" autoComplete="username" required /></label>
-                        <label className="tva-field">Password<input type="password" name="password" autoComplete="current-password" required /></label>
-                        <button className="tva-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-                    </form>
-                ) : (
-                    <>
-                        <div className="tva-actions">
-                            <button className="tva-secondary" disabled={busy} onClick={() => run(() => load(token, page))}>Refresh</button>
-                            <button className="tva-secondary" disabled={busy} onClick={() => { clearPortrait(); setToken(''); setOrders(null); setError(''); }}>Sign out</button>
-                        </div>
-                        {orders.length === 0 && <p>No orders on this page.</p>}
-                        {orders.map(order => (
-                            <article className="tva-admin-order" key={order.id}>
-                                <div>
-                                    <h2>{order.card_name}</h2>
-                                    <p className="tva-order-id">{order.id}</p>
-                                    <p>{order.customer_name} · {order.phone}<br />{order.address} · {order.pincode}</p>
-                                    <p>Poster {order.poster} · ₹{order.amount_rupees} · {new Date(order.created_at).toLocaleString()}</p>
-                                    <p className="tva-status">{order.confirmed_at ? 'Payment confirmed' : 'Awaiting payment confirmation'}</p>
-                                </div>
-                                <div className="tva-actions">
-                                    <button className="tva-secondary" disabled={busy} onClick={() => run(async () => {
-                                        const blob = await tvaRequest('?action=photo&id=' + order.id, authorized(token));
-                                        clearPortrait();
-                                        portraitUrl.current = URL.createObjectURL(blob);
-                                        setPortrait({ id: order.id, url: portraitUrl.current });
-                                    })}>View portrait</button>
-                                    {!order.confirmed_at && <button className="tva-primary" disabled={busy} onClick={() => {
-                                        if (!window.confirm('Confirm that you verified this payment in your UPI account?')) return;
-                                        run(async () => {
-                                            const result = await tvaRequest('?action=confirm&id=' + order.id, authorized(token, 'PATCH'));
-                                            setOrders(current => current.map(item => item.id === order.id ? { ...item, ...result } : item));
-                                        });
-                                    }}>Confirm payment</button>}
-                                </div>
-                                {portrait?.id === order.id && <img className="tva-admin-photo" src={portrait.url} alt="Customer portrait for printing" />}
-                            </article>
-                        ))}
-                        <div className="tva-actions">
-                            {page > 0 && <button className="tva-secondary" disabled={busy} onClick={() => run(() => load(token, page - 1))}>Previous page</button>}
-                            {more && <button className="tva-secondary" disabled={busy} onClick={() => run(() => load(token, page + 1))}>Next page</button>}
-                        </div>
-                    </>
-                )}
-            </main>
         </div>
     );
 }
