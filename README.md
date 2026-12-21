@@ -1,6 +1,6 @@
 # TVA cards on Yuzi Gallery
 
-The card storefront opens at `/#cards`. The existing poster shop is at `/#posters`. The ₹170 combo includes a portrait-printed card, eight distinct randomly assigned Marvel posters, and India delivery. The name appears on the order and Drive filename.
+The card storefront opens at `/#cards`. The existing poster shop is at `/#posters`. The ₹170 combo includes a standard Loki card or a custom portrait-printed card, eight distinct randomly assigned Marvel posters, and India delivery. The name appears on the order and on custom portrait filenames. The Sheet records the card version for printing.
 
 ## Google orders and notifications
 
