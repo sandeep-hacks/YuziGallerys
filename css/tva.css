@@ -52,7 +52,7 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
     padding: clamp(2rem, 5vw, 5rem) 0;
 }
 .tva-kicker { color: var(--copper); font: 700 .72rem "Space Mono", monospace; letter-spacing: .16em; text-transform: uppercase; margin-bottom: 1rem; }
-.tva-copy h1, .tva-order h2, .tva-admin > h1 {
+.tva-copy h1, .tva-order h2 {
     font-family: "Barlow Condensed", Impact, sans-serif;
     font-weight: 700;
     line-height: .92;
@@ -188,9 +188,9 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
     padding: clamp(2rem, 6vw, 5rem) 0;
     scroll-margin-top: 1rem;
 }
-.tva-order h2, .tva-admin > h1 { font-size: clamp(2.5rem, 6vw, 5rem); margin-bottom: 1rem; }
+.tva-order h2 { font-size: clamp(2.5rem, 6vw, 5rem); margin-bottom: 1rem; }
 .tva-order-intro > p:last-child { max-width: 33ch; }
-.tva-order form, .tva-admin form { display: grid; gap: 1rem; align-content: start; justify-items: start; }
+.tva-order form { display: grid; gap: 1rem; align-content: start; justify-items: start; }
 .tva-field, .tva-posters { display: grid; gap: .36rem; width: 100%; font-size: .88rem; font-weight: 700; }
 .tva-field :is(input, textarea) {
     width: 100%;
@@ -204,11 +204,9 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
 }
 .tva-field small { color: var(--muted); font-weight: 400; line-height: 1.5; }
 .tva-field-row { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
-.tva-poster-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin: .45rem 0; }
-.tva-poster-options label { padding: .4rem; display: grid; grid-template-columns: auto 1fr; gap: .38rem; border: 1px solid var(--line); border-radius: 4px; align-items: center; cursor: pointer; font-size: .75rem; }
-.tva-poster-options img { grid-row: 1; grid-column: 1 / -1; aspect-ratio: 4/3; object-fit: cover; border-radius: 2px; width: 100%; background: linear-gradient(140deg,#473420,#1b1611); }
-.tva-poster-options input { accent-color: var(--copper); margin-left: .18rem; }
-.tva-poster-options .selected { border-color: var(--copper); }
+.tva-posters small { color: var(--muted); font-weight: 400; }
+.tva-poster-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; margin: .45rem 0; }
+.tva-poster-options img { aspect-ratio: 3/4; object-fit: cover; border-radius: 2px; width: 100%; background: linear-gradient(140deg,#473420,#1b1611); }
 .tva-subtotal { width: 100%; display: flex; justify-content: space-between; padding: .8rem 0; border-top: 1px solid var(--line); color: var(--muted); }
 .tva-subtotal strong { color: var(--paper); }
 .tva-actions { display: flex; gap: .55rem; flex-wrap: wrap; align-items: center; }
@@ -221,11 +219,6 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
 .tva-posters-link > span:first-child { color: var(--paper); font-size: 1.3rem; font-weight: 800; }
 .tva-posters-link:hover { color: var(--copper); }
 .tva-footer { width: min(90%,1280px); margin: auto; padding: 1.6rem 0; display: flex; gap: .4rem 1rem; flex-wrap: wrap; justify-content: space-between; color: var(--muted); font-size: .76rem; }
-.tva-admin { padding: 3rem 0; }
-.tva-admin form { max-width: 420px; }
-.tva-admin-order { display: grid; gap: .8rem; margin: 1rem 0; padding: 1rem; border: 1px solid var(--line); border-radius: 4px; line-height: 1.5; }
-.tva-admin-order h2 { font-size: 1.2rem; font-weight: 800; }
-.tva-admin-photo { width: 180px; }
 @media (max-width: 780px) {
     .tva-hero { grid-template-columns: 1fr 1fr; gap: 1.3rem; min-height: auto; }
     .tva-viewer { min-height: 375px; }
