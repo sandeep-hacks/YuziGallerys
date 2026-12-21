@@ -125,7 +125,7 @@ function Navbar() {
 
 
                     <div className="poster-nav-tools flex items-center">
-                        <a href="#cards" className="text-amber-800 font-bold text-xs sm:text-sm px-2 whitespace-nowrap">TVA Cards</a>
+                        <a href="/" className="text-amber-800 font-bold text-xs sm:text-sm px-2 whitespace-nowrap">TVA Cards</a>
                         <ShopThemeSwitch />
                         <a id="cart-link" href="#cart" className="text-gray-700 hover:text-blue-600 p-2 relative">
                             <i id="cart-icon" className="fas fa-shopping-cart text-lg"></i>
@@ -1296,8 +1296,8 @@ function Home() {
                             ))}
                         </div>
                     </div>
-                    <h1 className="text-2xl md:text-3xl font-bold mb-3">Transform Your Space With Art</h1>
-                    <p className="text-base mb-4">Discover premium quality posters for every taste</p>
+                    <h1 className="text-2xl md:text-3xl font-bold mb-3">Anime, Marvel &amp; Wall Posters</h1>
+                    <p className="text-base mb-4">Shop wall posters in India. Browse anime, Marvel, gaming and sports prints, or order a custom poster.</p>
                     <div className="flex flex-col sm:flex-row justify-center space-y-2 sm:space-y-0 sm:space-x-3">
                         <button className="btn-primary text-sm" onClick={() => window.location.hash = '#shop'}>Shop Now</button>
                         <a
@@ -2313,7 +2313,8 @@ function Home() {
 }
 
 function App() {
-    const [currentView, setCurrentView] = useState('cards');
+    const defaultView = /^\/posters(?:\/|$)/.test(window.location.pathname) ? 'home' : 'cards';
+    const [currentView, setCurrentView] = useState(defaultView);
     const [routeParam, setRouteParam] = useState(null);
     const [activeCategory, setActiveCategory] = useState(null);
 
@@ -2321,7 +2322,9 @@ function App() {
         const handleHashChange = () => {
             const hash = window.location.hash.substring(1);
 
-            if (hash === '' || hash === 'cards') {
+            if (hash === '') {
+                setCurrentView(defaultView);
+            } else if (hash === 'cards') {
                 setCurrentView('cards');
             } else if (hash === 'tva-orders') {
                 setCurrentView('tva-orders');
@@ -2376,7 +2379,7 @@ function App() {
         handleHashChange(); // Initial call
 
         return () => window.removeEventListener('hashchange', handleHashChange);
-    }, []);
+    }, [defaultView]);
 
     const renderView = () => {
         switch (currentView) {
@@ -2420,7 +2423,8 @@ function App() {
                             <div>
                                 <h3 className="text-lg font-semibold mb-4">Quick Links</h3>
                                 <ul className="space-y-2 text-gray-400">
-                                    <li><a href="#home" className="hover:text-white">Home</a></li>
+                                    <li><a href="/posters/" className="hover:text-white">Posters</a></li>
+                                    <li><a href="/" className="hover:text-white">TVA Cards</a></li>
                                     <li><span className="hover:text-white cursor-pointer">Anime</span></li>
                                     <li><a href="#category-marvel" className="hover:text-white">Hentai (noty ho rha h)</a></li>
                                     <li><a href="#cart" className="hover:text-white">Cart</a></li>
