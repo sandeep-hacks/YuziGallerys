@@ -121,12 +121,12 @@ const TVA_CARD_VERSIONS = [
     { id: 'blue', label: 'Blue Version', artwork: '/assets/tva-card-blue.png' }
 ];
 
-function TvaCard() {
-    const [version, setVersion] = React.useState(TVA_CARD_VERSIONS[0]);
+function TvaCard({ version, onVersionChange }) {
     const [rotation, setRotation] = React.useState(-16);
     const [moving, setMoving] = React.useState(false);
     const drag = React.useRef(null);
     const back = Math.cos(rotation * Math.PI / 180) < 0;
+    React.useEffect(() => setRotation(-16), [version.id]);
 
     return (
         <div className="tva-gallery">
@@ -157,10 +157,7 @@ function TvaCard() {
             <div className="tva-versions" role="group" aria-label="Card preview versions">
                 {TVA_CARD_VERSIONS.map(option => (
                     <button key={option.id} type="button" className="tva-version"
-                        aria-pressed={option.id === version.id} onClick={() => {
-                            setVersion(option);
-                            setRotation(-16);
-                        }}>
+                        aria-pressed={option.id === version.id} onClick={() => onVersionChange(option.id)}>
                         <img src={option.artwork} alt="" width="1536" height="1024" />
                         <span>{option.label}</span>
                     </button>
@@ -278,14 +275,14 @@ function tvaOrderItems(items) {
 }
 
 function TvaCardShop() {
+    const [receipt, setReceipt] = React.useState(readTvaReceipt);
     const [edition, setEdition] = React.useState('loki');
-    const [color, setColor] = React.useState('original');
+    const [color, setColor] = React.useState(() => receipt?.color ?? 'original');
     const [posterPack, setPosterPack] = React.useState(0);
     const [extras, setExtras] = React.useState(TVA_NO_EXTRAS);
     const [paymentMethod, setPaymentMethod] = React.useState('upi');
     const [photo, setPhoto] = React.useState('');
     const [photoName, setPhotoName] = React.useState('');
-    const [receipt, setReceipt] = React.useState(readTvaReceipt);
     const [phase, setPhase] = React.useState(() => receipt ? 'payment' : 'customize');
     const [celebrate, setCelebrate] = React.useState(false);
     const [receiptStatus, setReceiptStatus] = React.useState(null);
@@ -297,7 +294,8 @@ function TvaCardShop() {
     const panel = React.useRef(null);
     const codReceipt = receipt?.paymentMethod === 'cod';
     const closedReceipt = receiptStatus === 'confirmed' || receiptStatus === 'cancelled';
-    const colorLabel = TVA_CARD_VERSIONS.find(option => option.id === color)?.label;
+    const selectedVersion = TVA_CARD_VERSIONS.find(option => option.id === color) || TVA_CARD_VERSIONS[0];
+    const colorLabel = selectedVersion.label;
     const receiptColor = TVA_CARD_VERSIONS.find(option => option.id === receipt?.color)?.label;
     const extraCost = extras.loki * TVA_EXTRA_CARD_PRICE + (extras.pack1 + extras.pack2) * TVA_EXTRA_PACK_PRICE;
     const upiTotal = TVA_BASE_PRICE + extraCost;
@@ -364,6 +362,7 @@ function TvaCardShop() {
                     photo: edition === 'custom' ? photo.split(',')[1] : undefined })
             });
             setReceipt(result);
+            setColor(result.color ?? color);
             rememberTvaOrder(result.id);
             try { sessionStorage.setItem(TVA_RECEIPT_KEY, JSON.stringify(result)); } catch {}
             setPhoto('');
@@ -390,7 +389,7 @@ function TvaCardShop() {
                             moveTo(phase);
                         }}>{phase === 'payment' ? 'View order details' : 'Choose my card'} <span aria-hidden="true">↓</span></button>
                     </div>
-                    <TvaCard />
+                    <TvaCard version={selectedVersion} onVersionChange={setColor} />
                 </section>
 
                 <section className="tva-order" ref={panel} tabIndex="-1" aria-labelledby="tva-form-heading">
@@ -410,15 +409,27 @@ function TvaCardShop() {
                             setError('');
                             moveTo('shipping');
                         }}>
-                            <fieldset className="tva-field tva-editions">
+                            <fieldset className="tva-field tva-editions tva-card-editions" data-card-color={selectedVersion.id}>
                                 <legend>Card version</legend>
                                 <div>
                                     <div className="tva-loki-choice">
-                                        <label><input type="radio" name="edition" checked={edition === 'loki'} onChange={() => { setEdition('loki'); setError(''); }} /><span>Loki Edition<small>Ready-made card with the Loki portrait</small></span></label>
+                                        <label>
+                                            <input type="radio" name="edition" checked={edition === 'loki'} onChange={() => { setEdition('loki'); setError(''); }} />
+                                            <span>Loki Edition
+                                                <span className="tva-edition-color">{colorLabel}</span>
+                                                <small>Ready-made card with the Loki portrait</small>
+                                            </span>
+                                        </label>
                                         <TvaAddOn label="Loki Edition card" price={TVA_EXTRA_CARD_PRICE} included={Number(edition === 'loki')}
                                             extras={extras.loki} onChange={step => changeExtras('loki', step)} />
                                     </div>
-                                    <label><input type="radio" name="edition" checked={edition === 'custom'} onChange={() => { setEdition('custom'); setError(''); }} /><span>Custom Photo<small>Printed with your own portrait</small></span></label>
+                                    <label className="tva-custom-choice">
+                                        <input type="radio" name="edition" checked={edition === 'custom'} onChange={() => { setEdition('custom'); setError(''); }} />
+                                        <span>Custom Photo
+                                            <span className="tva-edition-color">{colorLabel}</span>
+                                            <small>Printed with your own portrait</small>
+                                        </span>
+                                    </label>
                                 </div>
                             </fieldset>
                             <fieldset className="tva-field tva-colors">
