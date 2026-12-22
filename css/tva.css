@@ -225,6 +225,25 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
 .tva-loki-choice { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 4px; }
 .tva-loki-choice:has(input:checked) { border-color: var(--copper); background: var(--panel); }
 .tva-editions .tva-loki-choice > label { flex: 1; border: 0; background: transparent; }
+.tva-card-editions[data-card-color="red"] { --tva-edition-color: #d83146; }
+.tva-card-editions[data-card-color="blue"] { --tva-edition-color: #167ce9; }
+.tva-edition-color {
+    display: block;
+    margin-top: .2rem;
+    color: color-mix(in srgb, var(--tva-edition-color, var(--copper)) 65%, var(--paper));
+    font-size: .75rem;
+    font-weight: 700;
+}
+.tva-card-editions:is([data-card-color="red"], [data-card-color="blue"]) :is(.tva-loki-choice, .tva-custom-choice) {
+    border-color: color-mix(in srgb, var(--tva-edition-color) 68%, var(--line));
+    background: color-mix(in srgb, var(--tva-edition-color) 13%, var(--panel));
+}
+.tva-card-editions:is([data-card-color="red"], [data-card-color="blue"]) :is(.tva-loki-choice, .tva-custom-choice):has(input:checked) {
+    border-color: var(--tva-edition-color);
+    background: color-mix(in srgb, var(--tva-edition-color) 22%, var(--panel));
+}
+.tva-card-editions:is([data-card-color="red"], [data-card-color="blue"]) .tva-loki-choice > label:has(input:checked) { background: transparent; }
+.tva-card-editions input[type=radio] { accent-color: var(--tva-edition-color, var(--copper)); }
 .tva-loki-choice > .tva-add-on { padding: 0 .75rem .75rem; }
 .tva-field-row { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .tva-posters small { color: var(--muted); font-weight: 400; }
