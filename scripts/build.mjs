@@ -3,13 +3,9 @@ import { runInNewContext } from 'node:vm';
 
 const catalog = { window: {} };
 runInNewContext(await readFile('js/data.js', 'utf8'), catalog, { timeout: 1000 });
-const marvel = new Map(catalog.window.categoryImages.Marvels.map(url => {
-    const image = new URL(url);
-    return [image.origin + image.pathname, url];
-}));
-if (marvel.size < 8) throw new Error('At least eight Marvel poster designs are required.');
 await mkdir('netlify/generated', { recursive: true });
-await writeFile('netlify/generated/marvel-posters.json', JSON.stringify([...marvel.values()]));
+const offer = catalog.window.tvaOffer;
+await writeFile('netlify/generated/tva-offer.json', JSON.stringify(offer));
 
 const files = ['css/styles.css', 'css/tva.css', 'js/scripts.js', 'js/data.js', 'js/tva.jsx', 'js/app.js', 'assets', 'qr.jpg'];
 await mkdir('dist', { recursive: true });
@@ -19,14 +15,14 @@ const site = 'https://yuzigallery.netlify.app';
 const product = {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: 'Loki TVA ID Card + 4 Marvel Posters',
-    description: 'Choose a ready-made Loki Edition or a PVC TVA card with your own portrait. The combo includes your choice of one four-poster Marvel pack and delivery in India.',
+    name: 'Loki TVA ID Card',
+    description: 'Order Loki Edition or Custom Photo PVC cards for ₹130 each with delivery in India. Add an optional pack of four Marvel posters for ₹40.',
     image: [site + '/assets/loki-card-artwork.png'],
     offers: {
         '@type': 'Offer',
         url: site + '/',
         priceCurrency: 'INR',
-        price: 170,
+        price: offer.cardPrice,
         availability: 'https://schema.org/InStock',
         seller: { '@type': 'Organization', name: 'Yuzi Gallery' }
     }
