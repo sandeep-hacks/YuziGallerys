@@ -191,14 +191,30 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
 .tva-editions label:has(input:checked) { border-color: var(--copper); background: var(--panel); }
 .tva-editions input[type=radio] { width: auto; margin-top: .25rem; accent-color: var(--copper); }
 .tva-editions small { display: block; margin-top: .2rem; }
+.tva-loki-choice { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 4px; }
+.tva-loki-choice:has(input:checked) { border-color: var(--copper); background: var(--panel); }
+.tva-editions .tva-loki-choice > label { flex: 1; border: 0; background: transparent; }
+.tva-loki-choice > .tva-add-on { padding: 0 .75rem .75rem; }
 .tva-field-row { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .tva-posters small { color: var(--muted); font-weight: 400; }
 .tva-poster-packs { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
-.tva-poster-pack { display: grid; gap: .45rem; padding: .75rem; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.tva-poster-pack { display: grid; gap: .45rem; padding: .75rem; border: 1px solid var(--line); border-radius: 4px; }
+.tva-poster-pack > label { display: grid; gap: .45rem; cursor: pointer; }
 .tva-poster-pack:has(input:checked) { border-color: var(--copper); background: var(--panel); }
 .tva-poster-pack input[type=radio] { width: auto; margin: 0; accent-color: var(--copper); }
 .tva-poster-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: .45rem; }
 .tva-poster-options img { aspect-ratio: 3/4; object-fit: cover; border-radius: 2px; width: 100%; background: linear-gradient(140deg,#473420,#1b1611); }
+.tva-add-on, .tva-add-on-buttons { display: flex; align-items: center; gap: .4rem; }
+.tva-add-on { justify-content: space-between; flex-wrap: wrap; }
+.tva-add-on-buttons { margin-left: auto; }
+.tva-add-on-buttons output { min-width: 1.25rem; text-align: center; }
+.tva-add-on-buttons button {
+    display: grid; place-items: center; width: 2.25rem; height: 2.25rem;
+    border: 1px solid var(--line); border-radius: 4px; background: var(--panel);
+    color: var(--paper); font-weight: 700; font-size: 1.2rem; line-height: 1; cursor: pointer;
+}
+.tva-add-on-buttons button:hover { border-color: var(--copper); }
+.tva-add-on-buttons button:disabled { opacity: .5; cursor: default; }
 .tva-subtotal { width: 100%; display: flex; justify-content: space-between; padding: .8rem 0; border-top: 1px solid var(--line); color: var(--muted); }
 .tva-subtotal strong { color: var(--paper); }
 .tva-actions { display: flex; gap: .55rem; flex-wrap: wrap; align-items: center; }
