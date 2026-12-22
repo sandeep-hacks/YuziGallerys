@@ -101,6 +101,7 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
 .tva-secondary:hover { border-color: var(--copper); }
 .tva-page button:disabled { opacity: .55; cursor: wait; }
 .tva-page :is(a, button, input, textarea):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+.tva-gallery { min-width: 0; display: grid; gap: .75rem; }
 .tva-viewer {
     isolation: isolate;
     overflow: hidden;
@@ -111,10 +112,17 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
     border: 1px solid var(--line);
     border-radius: 8px;
     background:
-        radial-gradient(ellipse at 55% 42%, #7b3c2670 0, #23201a00 59%),
+        radial-gradient(ellipse at 55% 42%, var(--tva-card-glow, #7b3c2670) 0, transparent 59%),
         repeating-linear-gradient(0deg, #a1836810 0 1px, transparent 1px 28px),
         repeating-linear-gradient(90deg, #a1836810 0 1px, transparent 1px 28px),
         #231d17;
+}
+.tva-viewer[data-version="red"] { --tva-card-glow: #a6263880; }
+.tva-viewer[data-version="blue"] { --tva-card-glow: #14589795; }
+.tva-viewer:is([data-version="red"], [data-version="blue"]) {
+    --tva-card-sprite-width: 226%;
+    --tva-card-front: 9.4%;
+    --tva-card-back: 91%;
 }
 .tva-orbit {
     position: absolute;
@@ -154,15 +162,31 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
     backface-visibility: hidden;
     box-shadow: 10px 16px 25px #050403a0;
     background-color: #1b1510;
-    background-image: url("../assets/loki-card-artwork.png");
+    background-image: var(--tva-card-artwork);
     background-repeat: no-repeat;
-    background-size: 213% 101.4%;
+    background-size: var(--tva-card-sprite-width, 213%) 101.4%;
 }
-.tva-front { transform: translateZ(2px); background-position: 3.4% 50%; }
-.tva-back { transform: rotateY(180deg) translateZ(2px); background-position: 96% 50%; }
+.tva-front { transform: translateZ(2px); background-position: var(--tva-card-front, 3.4%) 50%; }
+.tva-back { transform: rotateY(180deg) translateZ(2px); background-position: var(--tva-card-back, 96%) 50%; }
 .tva-view-controls { position: absolute; inset: auto 1.2rem 1rem; display: flex; justify-content: space-between; align-items: center; gap: .8rem; color: #edc4a2; font: 400 .72rem "Space Mono", monospace; }
 .tva-view-controls button { padding: .55rem .7rem; border: 1px solid #96603d; border-radius: 4px; background: #241a14; color: #edc4a2; }
 .tva-view-controls button:hover { border-color: var(--copper); }
+.tva-versions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+.tva-version {
+    display: grid;
+    gap: .35rem;
+    padding: .4rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--paper);
+    background: var(--panel);
+    font-size: .78rem;
+    font-weight: 700;
+    text-align: center;
+}
+.tva-version img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: contain; border-radius: 3px; background: #18130f; }
+.tva-version:hover, .tva-version[aria-pressed="true"] { border-color: var(--copper); }
+.tva-version[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--copper); }
 .tva-order {
     display: grid;
     grid-template-columns: minmax(0, .8fr) minmax(0, 1fr);
