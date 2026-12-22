@@ -1,7 +1,19 @@
 const TVA_TAB = 'TVA Orders';
 const TVA_ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Pricing mirrors window.tvaOffer in js/data.js.
+const TVA_OFFER = {
+  version: 'combo-addons', comboPrice: 170, extraCardPrice: 100, extraPackPrice: 30, codFee: 70, maxQuantity: 99
+};
 const TVA_HEADERS = ['Order ID', 'Received', 'Name', 'Phone', 'Address', 'Pincode', 'Total (INR)',
-  'Payment status', 'Portrait in Drive', '8 Marvel poster URLs', 'Email sent at', 'Card version', 'Payment method'];
+  'Payment status', 'Portrait in Drive', 'Marvel poster URLs', 'Email sent at', 'Card version', 'Payment method'];
+const TVA_ITEM_HEADERS = {
+  loki: 'Loki Edition quantity',
+  custom: 'Custom Photo quantity',
+  pack1: 'Marvel Pack 1 quantity',
+  pack2: 'Marvel Pack 2 quantity'
+};
+const TVA_CARD_COLORS = { original: 'Original', red: 'Red Version', blue: 'Blue Version' };
+const TVA_ORDER_DETAIL_HEADERS = { ...TVA_ITEM_HEADERS, color: 'Card color' };
 
 function setupTvaOrders() {
   const settings = PropertiesService.getScriptProperties();
@@ -57,16 +69,25 @@ function doPost(e) {
     if (!data.order) return output({ ok: false });
     const order = data.order;
     const method = order.paymentMethod === undefined ? 'upi' : order.paymentMethod;
+    const color = order.color === undefined ? 'original' : order.color;
     if (method !== 'upi' && method !== 'cod') return output({ ok: false });
-    if (typeof order.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(order.id) || order.amount !== (method === 'cod' ? 190 : 170) ||
-        !['loki', 'custom'].includes(order.edition) || (order.edition === 'custom' &&
-        (typeof order.photo !== 'string' || !order.photo || order.photo.length > 400000)) || !Array.isArray(order.posters) ||
-        order.posters.length !== 8 || new Set(order.posters).size !== 8) return output({ ok: false });
+    if (!Object.keys(TVA_CARD_COLORS).includes(color)) return output({ ok: false });
+    const legacy = ['loki', 'custom'].includes(order.edition) && [0, 1].includes(order.posterPack) ? {
+      loki: Number(order.edition === 'loki'), custom: Number(order.edition === 'custom'),
+      pack1: Number(order.posterPack === 0), pack2: Number(order.posterPack === 1)
+    } : null;
+    const items = order.items === undefined ? legacy : order.items;
+    if (order.offer !== undefined && order.offer !== TVA_OFFER.version) return output({ ok: false });
+    if (!TVA_ORDER_ID.test(order.id) || !validTvaItems(items) ||
+        (order.offer === TVA_OFFER.version && items.pack1 + items.pack2 < 1) ||
+        order.amount !== tvaTotal(items, method, order.offer) ||
+        (items.custom > 0 && (typeof order.photo !== 'string' || !order.photo || order.photo.length > 400000))) return output({ ok: false });
 
     const lock = LockService.getScriptLock();
     lock.waitLock(10000);
     try {
       const sheet = tvaOrderSheet(settings);
+      const layout = tvaItemLayout(sheet, true);
       const current = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1)
         .createTextFinder(order.id).matchEntireCell(true).findNext() : null;
       let row;
@@ -74,7 +95,7 @@ function doPost(e) {
         row = current.getRow();
       } else {
         let photoLink = '';
-        if (order.edition === 'custom') {
+        if (items.custom > 0) {
           const filename = String(order.name).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim() + ' - ' + order.id + '.jpg';
           const folder = DriveApp.getFolderById(settings.getProperty('TVA_PHOTO_FOLDER_ID'));
           const files = folder.getFilesByName(filename);
@@ -82,15 +103,22 @@ function doPost(e) {
             folder.createFile(Utilities.newBlob(Utilities.base64Decode(order.photo), 'image/jpeg', filename));
           photoLink = portrait.getUrl();
         }
-        sheet.appendRow([order.id, new Date(), tvaText(order.name), tvaText(order.phone), tvaText(order.address),
+        const cardVersion = items.loki && items.custom ? 'Loki Edition + Custom Photo' : items.loki ? 'Loki Edition' : 'Custom Photo';
+        const cells = [order.id, new Date(), tvaText(order.name), tvaText(order.phone), tvaText(order.address),
           tvaText(order.pincode), order.amount, method === 'cod' ? 'Pending COD collection' : 'Pending WhatsApp confirmation', photoLink,
-          order.posters.join('\n'), '', order.edition === 'loki' ? 'Loki Edition' : 'Custom Photo', method === 'cod' ? 'COD' : 'UPI']);
+          '', '', cardVersion, method === 'cod' ? 'COD' : 'UPI'];
+        const values = Array.from({ length: layout.width }, (_, index) => cells[index] ?? '');
+        Object.keys(TVA_ITEM_HEADERS).forEach(key => { values[layout.indices[key]] = items[key]; });
+        values[layout.indices.color] = TVA_CARD_COLORS[color];
+        sheet.appendRow(values);
         row = sheet.getLastRow();
         SpreadsheetApp.flush();
       }
-      const saved = sheet.getRange(row, 1, 1, TVA_HEADERS.length).getValues()[0];
-      try { sendTvaNotification(settings, sheet, row, saved); } catch { /* The scheduled retry reads unsent rows. */ }
-      return output({ ok: true, id: saved[0], amount: saved[6], paymentMethod: saved[12] === 'COD' ? 'cod' : 'upi', confirmed: saved[7] === 'Confirmed' });
+      const saved = sheet.getRange(row, 1, 1, layout.width).getValues()[0];
+      try { sendTvaNotification(settings, sheet, row, saved, layout); } catch { /* The scheduled retry reads unsent rows. */ }
+      return output({ ok: true, id: saved[0], amount: saved[6], paymentMethod: saved[12] === 'COD' ? 'cod' : 'upi',
+        items: readTvaItems(saved, layout), color: readTvaColor(saved, layout),
+        confirmed: saved[7] === 'Confirmed', cancelled: saved[7] === 'Cancelled' });
     } finally {
       lock.releaseLock();
     }
@@ -103,20 +131,62 @@ function tvaOrderSheet(settings) {
   return SpreadsheetApp.openById(settings.getProperty('TVA_ORDER_SHEET_ID')).getSheetByName(TVA_TAB);
 }
 
+function validTvaItems(items) {
+  return items && Object.keys(TVA_ITEM_HEADERS).every(key =>
+    Number.isInteger(items[key]) && items[key] >= 0 && items[key] <= TVA_OFFER.maxQuantity
+  ) && items.loki + items.custom > 0;
+}
+
+function tvaTotal(items, method, offerVersion) {
+  const cards = items.loki + items.custom;
+  const packs = items.pack1 + items.pack2;
+  const fee = method === 'cod' ? TVA_OFFER.codFee : 0;
+  // Accept the previous internal payload while the storefront deployment is updating.
+  if (offerVersion === undefined) return cards * 130 + packs * 40 + fee;
+  return TVA_OFFER.comboPrice + (cards - 1) * TVA_OFFER.extraCardPrice + (packs - 1) * TVA_OFFER.extraPackPrice + fee;
+}
+
+function tvaItemLayout(sheet, create = false) {
+  const width = Math.max(sheet.getLastColumn(), TVA_HEADERS.length);
+  const headers = sheet.getRange(1, 1, 1, width).getValues()[0];
+  const missing = Object.values(TVA_ORDER_DETAIL_HEADERS).filter(header => !headers.includes(header));
+  if (create && missing.length) {
+    const extra = width + missing.length - sheet.getMaxColumns();
+    if (extra > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), extra);
+    sheet.getRange(1, width + 1, 1, missing.length).setValues([missing]).setFontWeight('bold');
+    sheet.setColumnWidths(width + 1, missing.length, 160);
+    headers.push(...missing);
+  }
+  const indices = Object.fromEntries(Object.entries(TVA_ORDER_DETAIL_HEADERS).map(([key, header]) => [key, headers.indexOf(header)]));
+  return { width: headers.length, indices };
+}
+
+function readTvaItems(row, layout) {
+  const items = Object.fromEntries(Object.keys(TVA_ITEM_HEADERS).map(key => [key, row[layout.indices[key]]]));
+  return validTvaItems(items) ? items : null;
+}
+
+function readTvaColor(row, layout) {
+  return Object.keys(TVA_CARD_COLORS).find(key => TVA_CARD_COLORS[key] === row[layout.indices.color]) || 'original';
+}
+
 function tvaOrderStatuses(sheet, ids) {
   const count = sheet.getLastRow() - 1;
   if (count < 1) return [];
+  const layout = tvaItemLayout(sheet);
   const matches = sheet.getRange(2, 1, count).createTextFinder([...ids].join('|'))
     .useRegularExpression(true).matchEntireCell(true).findAll();
   return matches.map(cell => {
     const row = cell.getRow();
-    const [id, received] = sheet.getRange(row, 1, 1, 2).getValues()[0];
-    const [amount, status] = sheet.getRange(row, 7, 1, 2).getValues()[0];
-    const [edition, paymentMethod] = sheet.getRange(row, 12, 1, 2).getValues()[0];
+    const saved = sheet.getRange(row, 1, 1, layout.width).getValues()[0];
+    const [id, received] = saved;
+    const [amount, status] = saved.slice(6, 8);
+    const [edition, paymentMethod] = saved.slice(11, 13);
     const state = status === 'Confirmed' ? 'confirmed' : status === 'Cancelled' ? 'cancelled' : 'pending';
     return { id, createdAt: received instanceof Date ? received.toISOString() : null,
       amount, state, paymentMethod: paymentMethod === 'COD' ? 'cod' : 'upi',
-      edition: edition === 'Loki Edition' ? 'loki' : edition === 'Custom Photo' ? 'custom' : null };
+      edition: edition === 'Loki Edition' ? 'loki' : edition === 'Custom Photo' ? 'custom' : null,
+      items: readTvaItems(saved, layout) };
   });
 }
 
@@ -124,9 +194,18 @@ function tvaText(value) {
   return "'" + String(value); // Preserve leading zeroes and prevent input from becoming a Sheets formula.
 }
 
-function sendTvaNotification(settings, sheet, row, order) {
+function sendTvaNotification(settings, sheet, row, order, layout) {
   const recipient = settings.getProperty('TVA_NOTIFICATION_EMAIL');
   if (!recipient || order[10] || MailApp.getRemainingDailyQuota() < 1) return;
+  if (order[7] === 'Cancelled') return;
+  const items = readTvaItems(order, layout);
+  const itemLines = items ? [
+    ['Loki Edition', items.loki],
+    ['Custom Photo', items.custom],
+    ['Marvel Pack 1 (4 posters per pack)', items.pack1],
+    ['Marvel Pack 2 (4 posters per pack)', items.pack2]
+  ].filter(([, quantity]) => quantity > 0).map(([label, quantity]) => quantity + ' × ' + label)
+    : ['Card version: ' + (order[11] || 'Custom Photo')];
   MailApp.sendEmail(recipient, 'Yuzi Gallery TVA order ' + order[0], [
     'Status: ' + order[7],
     'Order ID: ' + order[0],
@@ -136,10 +215,9 @@ function sendTvaNotification(settings, sheet, row, order) {
     'Pincode: ' + order[5],
     'Total: ₹' + order[6],
     'Payment method: ' + (order[12] || 'UPI'),
-    'Card version: ' + (order[11] || 'Custom Photo'),
+    'Card color: ' + TVA_CARD_COLORS[readTvaColor(order, layout)],
+    ...itemLines,
     'Portrait: ' + (order[8] || 'Default Loki portrait'),
-    'Marvel posters:',
-    order[9],
     order[12] === 'COD'
       ? 'Collect ₹' + order[6] + ' on delivery, then update the payment status in the order sheet.'
       : 'Review the WhatsApp screenshot and payment, then update the payment status in the order sheet.'
@@ -155,11 +233,12 @@ function retryTvaNotifications() {
     const settings = PropertiesService.getScriptProperties();
     const sheet = tvaOrderSheet(settings);
     if (sheet.getLastRow() < 2 || MailApp.getRemainingDailyQuota() < 1) return;
-    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, TVA_HEADERS.length).getValues();
+    const layout = tvaItemLayout(sheet);
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, layout.width).getValues();
     let sent = 0;
     for (let i = 0; i < rows.length && sent < 10; i++) {
-      if (!rows[i][0] || rows[i][10]) continue;
-      sendTvaNotification(settings, sheet, i + 2, rows[i]);
+      if (!rows[i][0] || rows[i][10] || rows[i][7] === 'Cancelled') continue;
+      sendTvaNotification(settings, sheet, i + 2, rows[i], layout);
       sent++;
     }
   } finally {
