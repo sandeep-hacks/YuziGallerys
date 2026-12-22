@@ -2,7 +2,7 @@ const TVA_API = '/api/tva-orders';
 const TVA_RECEIPT_KEY = 'yuziTvaReceipt';
 const TVA_HISTORY_KEY = 'yuziTvaOrderRefs';
 const TVA_OFFER = window.tvaOffer;
-const TVA_DEFAULT_ITEMS = { loki: 1, custom: 0, pack1: 0, pack2: 0 };
+const TVA_DEFAULT_ITEMS = { loki: 1, custom: 0, pack1: 1, pack2: 0 };
 const TVA_POSTER_PACKS = [
     Array.from({ length: 4 }, (_, index) => `/assets/tva-poster-${String(index + 1).padStart(2, '0')}.jpg`),
     Array.from({ length: 4 }, (_, index) => `/assets/tva-poster-${String(index + 5).padStart(2, '0')}.jpg`)
@@ -268,7 +268,9 @@ function TvaCardShop() {
     const items = Object.fromEntries(Object.entries(quantities).map(([key, count]) => [key, Number(count)]));
     const cardCount = items.loki + items.custom;
     const packCount = items.pack1 + items.pack2;
-    const subtotal = cardCount * TVA_OFFER.cardPrice + packCount * TVA_OFFER.packPrice;
+    const extraCards = Math.max(0, cardCount - 1);
+    const extraPacks = Math.max(0, packCount - 1);
+    const subtotal = TVA_OFFER.comboPrice + extraCards * TVA_OFFER.extraCardPrice + extraPacks * TVA_OFFER.extraPackPrice;
     const total = subtotal + (paymentMethod === 'cod' ? TVA_OFFER.codFee : 0);
 
     function changeQuantity(item, value) {
@@ -324,7 +326,10 @@ function TvaCardShop() {
             const result = await tvaRequest('', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ...details, id: orderId.current, items, paymentMethod, photo: items.custom ? photo.split(',')[1] : undefined })
+                body: JSON.stringify({
+                    ...details, id: orderId.current, items, paymentMethod, offer: TVA_OFFER.version,
+                    photo: items.custom ? photo.split(',')[1] : undefined
+                })
             });
             setReceipt(result);
             rememberTvaOrder(result.id);
@@ -347,8 +352,8 @@ function TvaCardShop() {
                     <div className="tva-copy">
                         <p className="tva-kicker">Yuzi Gallery / Collector Series</p>
                         <h1 id="tva-title">Your timeline<br /><em>your TVA card.</em></h1>
-                        <p className="tva-description">Mix ready-made Loki Edition cards with PVC cards printed with your own portrait. Add four-poster Marvel packs for ₹{TVA_OFFER.packPrice} each.</p>
-                        <div className="tva-price"><strong>₹{TVA_OFFER.cardPrice}</strong><span>Per TVA card<br />India delivery included</span></div>
+                        <p className="tva-description">Choose Loki Edition, Custom Photo, or both. With the combo, extra cards are ₹{TVA_OFFER.extraCardPrice} each and extra packs of four Marvel posters are ₹{TVA_OFFER.extraPackPrice} each.</p>
+                        <div className="tva-price"><strong>₹{TVA_OFFER.comboPrice}</strong><span>1 TVA card + 4 Marvel posters<br />India delivery included</span></div>
                         <button type="button" className="tva-primary" onClick={() => {
                             moveTo(phase);
                         }}>{phase === 'payment' ? 'View order details' : 'Choose my card'} <span aria-hidden="true">↓</span></button>
@@ -360,7 +365,7 @@ function TvaCardShop() {
                     <div className="tva-order-intro">
                         {phase === 'payment' && celebrate && <TvaOrderCelebration />}
                         <h2 id="tva-form-heading">{phase === 'customize' ? 'Choose your card' : phase === 'shipping' ? 'Shipping and payment' : 'Order placed!'}</h2>
-                        <p>{phase === 'customize' ? 'Set a quantity for each edition you want.'
+                        <p>{phase === 'customize' ? 'The combo includes your choice of one card and one poster pack. Add extras by increasing the quantities below.'
                             : phase === 'shipping' ? 'Enter the delivery address and choose how to pay.'
                             : closedReceipt ? 'You can see this order in your order history.'
                             : codReceipt ? 'Thanks for your order. Pay when it arrives.' : 'Thanks for your order. We’ll confirm your payment after checking your screenshot on WhatsApp.'}</p>
@@ -369,12 +374,13 @@ function TvaCardShop() {
                         <form onSubmit={event => {
                             event.preventDefault();
                             if (!cardCount) { setError('Add at least one TVA card.'); return; }
+                            if (!packCount) { setError('Choose at least one Marvel poster pack.'); return; }
                             if (items.custom && !photo) { setError('Add a passport-style portrait.'); return; }
                             setError('');
                             moveTo('shipping');
                         }}>
                             <fieldset className="tva-field">
-                                <legend>Card quantities · ₹{TVA_OFFER.cardPrice} each</legend>
+                                <legend>TVA cards · 1 included, ₹{TVA_OFFER.extraCardPrice} per extra</legend>
                                 <div className="tva-choice-grid">
                                     <label className="tva-quantity-choice">
                                         <span>Loki Edition<small>Ready-made with the Loki portrait</small></span>
@@ -392,7 +398,8 @@ function TvaCardShop() {
                                 <small>The same portrait is printed on every Custom Photo card in this order. The 3D viewer shows the Loki Edition.</small>
                             </label>}
                             <fieldset className="tva-field tva-posters">
-                                <legend>Optional Marvel posters · ₹{TVA_OFFER.packPrice} per pack of four</legend>
+                                <legend>Marvel poster packs · 1 included, ₹{TVA_OFFER.extraPackPrice} per extra</legend>
+                                <small>Each pack contains four posters.</small>
                                 <div className="tva-poster-packs">
                                     {TVA_POSTER_PACKS.map((pack, index) => <div key={index} className="tva-poster-pack">
                                         <label className="tva-pack-quantity">
@@ -406,6 +413,11 @@ function TvaCardShop() {
                                     </div>)}
                                 </div>
                             </fieldset>
+                            <div className="tva-items-summary">
+                                <p>Combo (1 card + 1 pack) · ₹{TVA_OFFER.comboPrice}</p>
+                                {extraCards > 0 && <p>Extra cards · {extraCards} × ₹{TVA_OFFER.extraCardPrice}</p>}
+                                {extraPacks > 0 && <p>Extra poster packs · {extraPacks} × ₹{TVA_OFFER.extraPackPrice}</p>}
+                            </div>
                             <p className="tva-subtotal" aria-live="polite">Subtotal <strong>₹{subtotal}</strong></p>
                             {error && <p className="tva-error" role="alert">{error}</p>}
                             <button className="tva-primary" disabled={items.custom > 0 && photoBusy}>Continue to shipping <span aria-hidden="true">→</span></button>

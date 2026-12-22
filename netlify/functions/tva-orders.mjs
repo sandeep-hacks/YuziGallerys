@@ -44,12 +44,22 @@ function readItems(items) {
 }
 
 function orderTotal(items, paymentMethod) {
-    return (items.loki + items.custom) * offer.cardPrice + (items.pack1 + items.pack2) * offer.packPrice
+    return offer.comboPrice + (items.loki + items.custom - 1) * offer.extraCardPrice
+        + (items.pack1 + items.pack2 - 1) * offer.extraPackPrice
         + (paymentMethod === 'cod' ? offer.codFee : 0);
 }
 
+function savedTotalMatches(amount, items, paymentMethod) {
+    const fee = paymentMethod === 'cod' ? offer.codFee : 0;
+    if (!items) return amount === offer.comboPrice + fee;
+    const cards = items.loki + items.custom;
+    const packs = items.pack1 + items.pack2;
+    // Saved receipts from before the combo offer retain their original price.
+    return amount === cards * 130 + packs * 40 + fee || (packs > 0 && amount === orderTotal(items, paymentMethod));
+}
+
 function orderFrom(body) {
-    const { id, edition, photo, posterPack, paymentMethod = 'upi' } = body;
+    const { id, photo, paymentMethod = 'upi' } = body;
     const read = (key) => typeof body[key] === 'string' ? body[key].trim() : '';
     const name = read('customer_name');
     const phone = read('phone');
@@ -59,12 +69,9 @@ function orderFrom(body) {
     if (typeof id !== 'string' || !UUID.test(id) || !name || name.length > 80) return null;
     if (!/^[6-9][0-9]{9}$/.test(phone) || !/^[1-9][0-9]{5}$/.test(pincode) || address.length < 8 || address.length > 360) return null;
     if (paymentMethod !== 'upi' && paymentMethod !== 'cod') return null;
-    const legacy = ['loki', 'custom'].includes(edition) && [0, 1].includes(posterPack)
-        ? { loki: Number(edition === 'loki'), custom: Number(edition === 'custom'), pack1: Number(posterPack === 0), pack2: Number(posterPack === 1) }
-        : null;
-    const items = readItems(body.items === undefined ? legacy : body.items);
-    if (!items) return null;
-    const order = { id, name, phone, address, pincode, paymentMethod, items, amount: orderTotal(items, paymentMethod) };
+    const items = readItems(body.items);
+    if (!items || items.pack1 + items.pack2 < 1) return null;
+    const order = { id, name, phone, address, pincode, paymentMethod, items, offer: offer.version, amount: orderTotal(items, paymentMethod) };
     if (!items.custom) return order;
     if (typeof photo !== 'string' || photo.length > 400000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(photo)) return null;
     const bytes = Buffer.from(photo, 'base64');
@@ -97,14 +104,16 @@ export default async function handler(request) {
         let body;
         try { body = JSON.parse(raw); } catch { return json({ error: 'Invalid request.' }, 400); }
         if (statusLookup) return await readStatuses(send, body?.ids);
-        const order = body && typeof body === 'object' && !Array.isArray(body) ? orderFrom(body) : null;
-        if (!order) return json({ error: 'Check your portrait and shipping details.' }, 400);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Invalid request.' }, 400);
+        if (body.offer !== offer.version) return json({ error: 'The TVA offer has changed. Refresh the page to see the current prices before ordering.' }, 409);
+        const order = orderFrom(body);
+        if (!order) return json({ error: 'Check your card and poster quantities, portrait, and shipping details.' }, 400);
 
         const result = await send({ order });
         const paymentMethod = result.paymentMethod || 'upi';
         const items = readItems(result.items);
-        const amount = items ? orderTotal(items, paymentMethod) : offer.cardPrice + offer.packPrice + (paymentMethod === 'cod' ? offer.codFee : 0);
-        if (!result.ok || result.id !== order.id || !['upi', 'cod'].includes(paymentMethod) || result.amount !== amount) {
+        if (!result.ok || result.id !== order.id || !['upi', 'cod'].includes(paymentMethod) ||
+            !savedTotalMatches(result.amount, items, paymentMethod)) {
             throw new Error('No order acknowledgement');
         }
         if (result.confirmed) return json({ error: 'This order has already been confirmed.' }, 409);

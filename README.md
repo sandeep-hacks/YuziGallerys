@@ -1,6 +1,6 @@
 # TVA cards on Yuzi Gallery
 
-The card storefront opens at `/`. The poster shop is at `/posters/`. Loki Edition and Custom Photo cards are ₹130 each and can be ordered together. Two optional Marvel packs contain four posters each and cost ₹40 per pack. India delivery is included. Each order uses one portrait for all Custom Photo cards.
+The card storefront opens at `/`. The poster shop is at `/posters/`. The ₹170 combo includes one Loki Edition or Custom Photo card and one four-poster Marvel pack. Extra cards cost ₹100 each and extra packs cost ₹30 each. Both card editions and both pack designs can be ordered together. India delivery is included. Each order uses one portrait for all Custom Photo cards.
 
 ## Google orders and notifications
 

@@ -1,7 +1,9 @@
 const TVA_TAB = 'TVA Orders';
 const TVA_ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 // Pricing mirrors window.tvaOffer in js/data.js.
-const TVA_OFFER = { cardPrice: 130, packPrice: 40, codFee: 70, maxQuantity: 99 };
+const TVA_OFFER = {
+  version: 'combo-addons', comboPrice: 170, extraCardPrice: 100, extraPackPrice: 30, codFee: 70, maxQuantity: 99
+};
 const TVA_HEADERS = ['Order ID', 'Received', 'Name', 'Phone', 'Address', 'Pincode', 'Total (INR)',
   'Payment status', 'Portrait in Drive', 'Marvel poster URLs', 'Email sent at', 'Card version', 'Payment method'];
 const TVA_ITEM_HEADERS = {
@@ -71,7 +73,10 @@ function doPost(e) {
       pack1: Number(order.posterPack === 0), pack2: Number(order.posterPack === 1)
     } : null;
     const items = order.items === undefined ? legacy : order.items;
-    if (!TVA_ORDER_ID.test(order.id) || !validTvaItems(items) || order.amount !== tvaTotal(items, method) ||
+    if (order.offer !== undefined && order.offer !== TVA_OFFER.version) return output({ ok: false });
+    if (!TVA_ORDER_ID.test(order.id) || !validTvaItems(items) ||
+        (order.offer === TVA_OFFER.version && items.pack1 + items.pack2 < 1) ||
+        order.amount !== tvaTotal(items, method, order.offer) ||
         (items.custom > 0 && (typeof order.photo !== 'string' || !order.photo || order.photo.length > 400000))) return output({ ok: false });
 
     const lock = LockService.getScriptLock();
@@ -126,9 +131,13 @@ function validTvaItems(items) {
   ) && items.loki + items.custom > 0;
 }
 
-function tvaTotal(items, method) {
-  return (items.loki + items.custom) * TVA_OFFER.cardPrice + (items.pack1 + items.pack2) * TVA_OFFER.packPrice
-    + (method === 'cod' ? TVA_OFFER.codFee : 0);
+function tvaTotal(items, method, offerVersion) {
+  const cards = items.loki + items.custom;
+  const packs = items.pack1 + items.pack2;
+  const fee = method === 'cod' ? TVA_OFFER.codFee : 0;
+  // Accept the previous internal payload while the storefront deployment is updating.
+  if (offerVersion === undefined) return cards * 130 + packs * 40 + fee;
+  return TVA_OFFER.comboPrice + (cards - 1) * TVA_OFFER.extraCardPrice + (packs - 1) * TVA_OFFER.extraPackPrice + fee;
 }
 
 function tvaItemLayout(sheet, create = false) {
