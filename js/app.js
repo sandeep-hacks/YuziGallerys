@@ -918,7 +918,7 @@ function Checkout() {
                                 <>
                                     <p className="mb-4">Scan the QR code to pay ₹{total}</p>
                                     <div className="bg-gray-200 p-4 inline-block rounded-lg mb-4">
-                                        <img src="qr.jpg" alt="QR Code" className="w-48 h-48" />
+                                        <img src="/qr.jpg" width="256" height="256" alt="Yuzi Gallery UPI payment QR code" className="payment-qr" />
                                     </div>
                                     <p className="text-sm text-gray-600 mb-4">After payment, take a screenshot and upload it below</p>
 

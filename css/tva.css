@@ -254,7 +254,9 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
 .tva-history-status[data-state="cancelled"] { color: var(--error-text); background: #ffad9d18; }
 .tva-status { display: inline-block; color: var(--copper) !important; font-weight: 700; font-size: .82rem; }
 .tva-order-id { overflow-wrap: anywhere; font: 400 .8rem "Space Mono", monospace; }
-.tva-qr { background: white; padding: .42rem; border-radius: 5px; object-fit: contain; }
+.payment-qr { max-width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
+.payment-qr[src="/qr.jpg"] { object-fit: cover; object-position: center 37%; }
+.tva-qr { background: white; padding: .42rem; border-radius: 5px; }
 .tva-posters-link { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; border-block: 1px solid var(--line); padding: 1.15rem 0; color: var(--muted); }
 .tva-posters-link > span:first-child { color: var(--paper); font-size: 1.3rem; font-weight: 800; }
 .tva-posters-link:hover { color: var(--copper); }
