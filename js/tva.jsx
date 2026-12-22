@@ -3,6 +3,10 @@ const TVA_RECEIPT_KEY = 'yuziTvaReceipt';
 const TVA_HISTORY_KEY = 'yuziTvaOrderRefs';
 const TVA_BASE_PRICE = 170;
 const TVA_COD_FEE = 70;
+const TVA_EXTRA_CARD_PRICE = 100;
+const TVA_EXTRA_PACK_PRICE = 30;
+const TVA_MAX_EXTRAS = 98;
+const TVA_NO_EXTRAS = { loki: 0, pack1: 0, pack2: 0 };
 const TVA_POSTER_PACKS = [
     Array.from({ length: 4 }, (_, index) => `/assets/tva-poster-${String(index + 1).padStart(2, '0')}.jpg`),
     Array.from({ length: 4 }, (_, index) => `/assets/tva-poster-${String(index + 5).padStart(2, '0')}.jpg`)
@@ -233,9 +237,28 @@ function TvaOrderHistory() {
     </div>;
 }
 
+function TvaAddOn({ label, price, included, extras, onChange }) {
+    return <div className="tva-add-on">
+        <small>₹{price} per extra</small>
+        <div className="tva-add-on-buttons">
+            {extras > 0 && <button type="button" aria-label={`Remove extra ${label}`}
+                onClick={() => onChange(-1)}>−</button>}
+            <output aria-label={`${label} quantity`}>{included + extras}</output>
+            <button type="button" aria-label={`Add extra ${label}`} disabled={extras >= TVA_MAX_EXTRAS}
+                onClick={() => onChange(1)}>+</button>
+        </div>
+    </div>;
+}
+
+function tvaOrderItems(items) {
+    return [[items.loki, 'Loki Edition'], [items.custom, 'Custom Photo'], [items.pack1, 'Pack 1'], [items.pack2, 'Pack 2']]
+        .filter(([quantity]) => quantity > 0).map(([quantity, label]) => `${quantity} × ${label}`).join(' · ');
+}
+
 function TvaCardShop() {
     const [edition, setEdition] = React.useState('loki');
     const [posterPack, setPosterPack] = React.useState(0);
+    const [extras, setExtras] = React.useState(TVA_NO_EXTRAS);
     const [paymentMethod, setPaymentMethod] = React.useState('upi');
     const [photo, setPhoto] = React.useState('');
     const [photoName, setPhotoName] = React.useState('');
@@ -251,6 +274,18 @@ function TvaCardShop() {
     const panel = React.useRef(null);
     const codReceipt = receipt?.paymentMethod === 'cod';
     const closedReceipt = receiptStatus === 'confirmed' || receiptStatus === 'cancelled';
+    const extraCost = extras.loki * TVA_EXTRA_CARD_PRICE + (extras.pack1 + extras.pack2) * TVA_EXTRA_PACK_PRICE;
+    const upiTotal = TVA_BASE_PRICE + extraCost;
+    const items = {
+        loki: Number(edition === 'loki') + extras.loki,
+        custom: Number(edition === 'custom'),
+        pack1: Number(posterPack === 0) + extras.pack1,
+        pack2: Number(posterPack === 1) + extras.pack2
+    };
+
+    function changeExtras(key, step) {
+        setExtras(previous => ({ ...previous, [key]: Math.min(TVA_MAX_EXTRAS, Math.max(0, previous[key] + step)) }));
+    }
 
     React.useEffect(() => {
         if (!receipt || celebrate) return;
@@ -300,7 +335,8 @@ function TvaCardShop() {
             const result = await tvaRequest('', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ...details, id: orderId.current, edition, posterPack, paymentMethod, photo: edition === 'custom' ? photo.split(',')[1] : undefined })
+                body: JSON.stringify({ ...details, id: orderId.current, edition, posterPack, extras, paymentMethod,
+                    photo: edition === 'custom' ? photo.split(',')[1] : undefined })
             });
             setReceipt(result);
             rememberTvaOrder(result.id);
@@ -352,7 +388,11 @@ function TvaCardShop() {
                             <fieldset className="tva-field tva-editions">
                                 <legend>Card version</legend>
                                 <div>
-                                    <label><input type="radio" name="edition" checked={edition === 'loki'} onChange={() => { setEdition('loki'); setError(''); }} /><span>Loki Edition<small>Ready-made card with the Loki portrait</small></span></label>
+                                    <div className="tva-loki-choice">
+                                        <label><input type="radio" name="edition" checked={edition === 'loki'} onChange={() => { setEdition('loki'); setError(''); }} /><span>Loki Edition<small>Ready-made card with the Loki portrait</small></span></label>
+                                        <TvaAddOn label="Loki Edition card" price={TVA_EXTRA_CARD_PRICE} included={Number(edition === 'loki')}
+                                            extras={extras.loki} onChange={step => changeExtras('loki', step)} />
+                                    </div>
                                     <label><input type="radio" name="edition" checked={edition === 'custom'} onChange={() => { setEdition('custom'); setError(''); }} /><span>Custom Photo<small>Printed with your own portrait</small></span></label>
                                 </div>
                             </fieldset>
@@ -365,21 +405,27 @@ function TvaCardShop() {
                                 <legend>Choose your four-poster Marvel pack</legend>
                                 <small>Select one of the two available sets.</small>
                                 <div className="tva-poster-packs">
-                                    {TVA_POSTER_PACKS.map((pack, index) => <label key={index} className="tva-poster-pack">
-                                        <input type="radio" name="poster-pack" checked={posterPack === index} onChange={() => setPosterPack(index)} />
-                                        <span>Pack {index + 1}</span>
-                                        <div className="tva-poster-options">
-                                            {pack.map(image => <img key={image} src={image} alt={`Pack ${index + 1} poster`} loading="lazy" />)}
-                                        </div>
-                                    </label>)}
+                                    {TVA_POSTER_PACKS.map((pack, index) => <div key={index} className="tva-poster-pack">
+                                        <label>
+                                            <input type="radio" name="poster-pack" checked={posterPack === index} onChange={() => setPosterPack(index)} />
+                                            <span>Pack {index + 1}</span>
+                                            <div className="tva-poster-options">
+                                                {pack.map(image => <img key={image} src={image} alt={`Pack ${index + 1} poster`} loading="lazy" />)}
+                                            </div>
+                                        </label>
+                                        <TvaAddOn label={`Pack ${index + 1}`} price={TVA_EXTRA_PACK_PRICE} included={Number(posterPack === index)}
+                                            extras={extras[`pack${index + 1}`]} onChange={step => changeExtras(`pack${index + 1}`, step)} />
+                                    </div>)}
                                 </div>
                             </fieldset>
+                            {extraCost > 0 && <p className="tva-subtotal" aria-live="polite">Subtotal with extras <strong>₹{upiTotal}</strong></p>}
                             {error && <p className="tva-error" role="alert">{error}</p>}
                             <button className="tva-primary" disabled={edition === 'custom' && photoBusy}>Continue to shipping <span aria-hidden="true">→</span></button>
                         </form>
                     )}
                     {phase === 'shipping' && (
                         <form onSubmit={saveOrder}>
+                            {extraCost > 0 && <p>{tvaOrderItems(items)}</p>}
                             <label className="tva-field">Recipient name<input name="customer_name" autoComplete="shipping name" required maxLength="80" /></label>
                             <div className="tva-field-row">
                                 <label className="tva-field">Mobile number<input name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" pattern="[6-9][0-9]{9}" maxLength="10" required /></label>
@@ -389,11 +435,11 @@ function TvaCardShop() {
                             <fieldset className="tva-field tva-editions">
                                 <legend>Payment method</legend>
                                 <div>
-                                    <label><input type="radio" name="payment" checked={paymentMethod === 'upi'} onChange={() => setPaymentMethod('upi')} /><span>UPI<small>₹170 · Send a screenshot on WhatsApp</small></span></label>
+                                    <label><input type="radio" name="payment" checked={paymentMethod === 'upi'} onChange={() => setPaymentMethod('upi')} /><span>UPI<small>₹{upiTotal} · Send a screenshot on WhatsApp</small></span></label>
                                     <label><input type="radio" name="payment" checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')} /><span>Cash on delivery<small>Pay on arrival · ₹70 COD fee</small></span></label>
                                 </div>
                             </fieldset>
-                            <p className="tva-subtotal">Total including delivery{paymentMethod === 'cod' ? ' and COD fee' : ''} <strong>₹{TVA_BASE_PRICE + (paymentMethod === 'cod' ? TVA_COD_FEE : 0)}</strong></p>
+                            <p className="tva-subtotal">Total including delivery{paymentMethod === 'cod' ? ' and COD fee' : ''} <strong>₹{upiTotal + (paymentMethod === 'cod' ? TVA_COD_FEE : 0)}</strong></p>
                             {error && <p className="tva-error" role="alert">{error}</p>}
                             <div className="tva-actions">
                                 <button type="button" className="tva-secondary" disabled={busy} onClick={() => { setError(''); moveTo('customize'); }}>Back</button>
@@ -405,6 +451,7 @@ function TvaCardShop() {
                         <div className="tva-payment">
                             <p className="tva-status">{receiptStatus === 'confirmed' ? 'Payment confirmed' : receiptStatus === 'cancelled' ? 'Cancelled' : codReceipt ? 'Cash on delivery' : 'Awaiting payment confirmation'}</p>
                             <p className="tva-order-id">Order <strong>{receipt.id}</strong></p>
+                            {receipt.items && <p>{tvaOrderItems(receipt.items)}</p>}
                             {!closedReceipt && (codReceipt ? <p>Pay <strong>₹{receipt.amount}</strong> on delivery. Your total includes the ₹{TVA_COD_FEE} COD fee.</p> : <>
                                 <img className="payment-qr tva-qr" src={receipt.qr} width="256" height="256" alt="Yuzi Gallery UPI payment QR code" />
                                 <p>Pay <strong>₹{receipt.amount}</strong> and take a screenshot of your payment. Open WhatsApp, attach the screenshot, and send it with the prefilled order reference.</p>
@@ -422,6 +469,7 @@ function TvaCardShop() {
                                 setPhotoName('');
                                 setEdition('loki');
                                 setPosterPack(0);
+                                setExtras(TVA_NO_EXTRAS);
                                 setPaymentMethod('upi');
                                 setCelebrate(false);
                                 setReceiptStatus(null);
