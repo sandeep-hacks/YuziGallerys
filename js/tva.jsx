@@ -115,34 +115,56 @@ async function tvaPortrait(file) {
     return canvas.toDataURL('image/jpeg', 0.85);
 }
 
+const TVA_CARD_VERSIONS = [
+    { id: 'original', label: 'Original', artwork: '/assets/loki-card-artwork.png' },
+    { id: 'red', label: 'Red Version', artwork: '/assets/tva-card-red.png' },
+    { id: 'blue', label: 'Blue Version', artwork: '/assets/tva-card-blue.png' }
+];
+
 function TvaCard() {
+    const [version, setVersion] = React.useState(TVA_CARD_VERSIONS[0]);
     const [rotation, setRotation] = React.useState(-16);
     const [moving, setMoving] = React.useState(false);
     const drag = React.useRef(null);
     const back = Math.cos(rotation * Math.PI / 180) < 0;
 
     return (
-        <div className="tva-viewer">
-            <div className="tva-orbit" aria-hidden="true"></div>
-            <div className="tva-scene" aria-label="Interactive 3D TVA card preview"
-                onPointerDown={event => {
-                    if (event.button !== 0) return;
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                    drag.current = { x: event.clientX, rotation };
-                    setMoving(true);
-                }}
-                onPointerMove={event => {
-                    if (drag.current) setRotation(drag.current.rotation + (event.clientX - drag.current.x) * 0.8);
-                }}
-                onLostPointerCapture={() => { drag.current = null; setMoving(false); }}>
-                <div className={'tva-model' + (moving ? ' is-moving' : '')} style={{ transform: 'rotateX(6deg) rotateY(' + rotation + 'deg) rotateZ(5deg)' }}>
-                    <div className="tva-face tva-front" role="img" aria-label="Copper TVA card front with Loki portrait" aria-hidden={back} />
-                    <div className="tva-face tva-back" role="img" aria-label="Copper circuit tree on the back of the TVA card" aria-hidden={!back} />
+        <div className="tva-gallery">
+            <div className="tva-viewer" data-version={version.id}
+                style={{ '--tva-card-artwork': `url("${version.artwork}")` }}>
+                <div className="tva-orbit" aria-hidden="true"></div>
+                <div className="tva-scene" aria-label="Interactive 3D TVA card preview"
+                    onPointerDown={event => {
+                        if (event.button !== 0) return;
+                        event.currentTarget.setPointerCapture(event.pointerId);
+                        drag.current = { x: event.clientX, rotation };
+                        setMoving(true);
+                    }}
+                    onPointerMove={event => {
+                        if (drag.current) setRotation(drag.current.rotation + (event.clientX - drag.current.x) * 0.8);
+                    }}
+                    onLostPointerCapture={() => { drag.current = null; setMoving(false); }}>
+                    <div className={'tva-model' + (moving ? ' is-moving' : '')} style={{ transform: 'rotateX(6deg) rotateY(' + rotation + 'deg) rotateZ(5deg)' }}>
+                        <div className="tva-face tva-front" role="img" aria-label={`${version.label} TVA card front with Loki portrait`} aria-hidden={back} />
+                        <div className="tva-face tva-back" role="img" aria-label={`${version.label} TVA card back with a circuit tree`} aria-hidden={!back} />
+                    </div>
+                </div>
+                <div className="tva-view-controls">
+                    <span className="tva-drag-hint" aria-hidden="true">↔ Drag to rotate</span>
+                    <button type="button" onClick={() => setRotation(rotation + 180)}>↻ Show {back ? 'front' : 'back'}</button>
                 </div>
             </div>
-            <div className="tva-view-controls">
-                <span className="tva-drag-hint" aria-hidden="true">↔ Drag to rotate</span>
-                <button type="button" onClick={() => setRotation(rotation + 180)}>↻ Show {back ? 'front' : 'back'}</button>
+            <div className="tva-versions" role="group" aria-label="Card preview versions">
+                {TVA_CARD_VERSIONS.map(option => (
+                    <button key={option.id} type="button" className="tva-version"
+                        aria-pressed={option.id === version.id} onClick={() => {
+                            setVersion(option);
+                            setRotation(-16);
+                        }}>
+                        <img src={option.artwork} alt="" width="1536" height="1024" />
+                        <span>{option.label}</span>
+                    </button>
+                ))}
             </div>
         </div>
     );
