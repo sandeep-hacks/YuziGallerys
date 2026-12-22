@@ -184,9 +184,11 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
     font-weight: 700;
     text-align: center;
 }
+.tva-version > button { display: grid; gap: .35rem; text-align: center; }
 .tva-version img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: contain; border-radius: 3px; background: #18130f; }
-.tva-version:hover, .tva-version[aria-pressed="true"] { border-color: var(--copper); }
-.tva-version[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--copper); }
+.tva-version:hover, .tva-version[data-selected="true"] { border-color: var(--copper); }
+.tva-version[data-selected="true"] { box-shadow: inset 0 0 0 1px var(--copper); }
+.tva-version .tva-add-on-buttons { justify-content: center; gap: .2rem; margin: 0; }
 .tva-order {
     display: grid;
     grid-template-columns: minmax(0, .8fr) minmax(0, 1fr);
@@ -210,43 +212,52 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
     font-weight: 400;
 }
 .tva-field small { color: var(--muted); font-weight: 400; line-height: 1.5; }
-.tva-editions > div { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; margin-top: .4rem; }
+.tva-editions > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin-top: .4rem; }
 .tva-editions label { display: flex; align-items: flex-start; gap: .6rem; padding: .75rem; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
 .tva-editions label:has(input:checked) { border-color: var(--copper); background: var(--panel); }
 .tva-editions input[type=radio] { width: auto; margin-top: .25rem; accent-color: var(--copper); }
 .tva-editions small { display: block; margin-top: .2rem; }
-.tva-colors > div { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
-.tva-colors label {
-    display: inline-flex; align-items: center; gap: .45rem; min-height: 2.5rem;
-    padding: .4rem .65rem; border: 1px solid var(--line); border-radius: 4px; cursor: pointer;
+.tva-card-configurator { display: grid; gap: .75rem; width: 100%; min-width: 0; }
+.tva-card-pricing { font-size: .83rem; font-weight: 600; color: var(--muted); }
+.tva-card-picker {
+    border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+    padding: .92rem; min-width: 0;
 }
-.tva-colors label:has(input:checked) { border-color: var(--copper); background: var(--panel); }
-.tva-colors input[type=radio] { width: auto; accent-color: var(--copper); }
-.tva-loki-choice { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 4px; }
-.tva-loki-choice:has(input:checked) { border-color: var(--copper); background: var(--panel); }
-.tva-editions .tva-loki-choice > label { flex: 1; border: 0; background: transparent; }
-.tva-card-editions[data-card-color="red"] { --tva-edition-color: #d83146; }
-.tva-card-editions[data-card-color="blue"] { --tva-edition-color: #167ce9; }
-.tva-edition-color {
-    display: block;
-    margin-top: .2rem;
-    color: color-mix(in srgb, var(--tva-edition-color, var(--copper)) 65%, var(--paper));
-    font-size: .75rem;
-    font-weight: 700;
+.tva-picker-header { display: flex; align-items: center; gap: .8rem; }
+.tva-picker-art {
+    flex: 0 0 37px; aspect-ratio: 54 / 85.6; border-radius: 4px;
+    background-color: #18130f; background-size: 213% 101.4%; background-repeat: no-repeat;
+    background-position: left center;
 }
-.tva-card-editions:is([data-card-color="red"], [data-card-color="blue"]) :is(.tva-loki-choice, .tva-custom-choice) {
-    border-color: color-mix(in srgb, var(--tva-edition-color) 68%, var(--line));
-    background: color-mix(in srgb, var(--tva-edition-color) 13%, var(--panel));
+.tva-picker-art[data-side="back"] { background-position: right center; }
+.tva-picker-header h3 { font-size: 1.02rem; font-weight: 750; line-height: 1.25; }
+.tva-picker-header p { margin-top: .22rem; color: var(--muted); font-size: .8rem; line-height: 1.4; }
+.tva-picker-actions {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem;
+    border-top: 1px solid var(--line); margin-top: .85rem; padding-top: .75rem;
 }
-.tva-card-editions:is([data-card-color="red"], [data-card-color="blue"]) :is(.tva-loki-choice, .tva-custom-choice):has(input:checked) {
-    border-color: var(--tva-edition-color);
-    background: color-mix(in srgb, var(--tva-edition-color) 22%, var(--panel));
+.tva-picker-colors { display: flex; flex-wrap: wrap; gap: .3rem; min-width: 0; }
+.tva-color-option {
+    --swatch: #b47146;
+    display: inline-flex; align-items: center; gap: .32rem; min-height: 2.5rem; padding: .25rem .55rem;
+    border: 1px solid var(--line); border-radius: 5px; cursor: pointer; position: relative;
+    color: var(--muted); font-size: .76rem; font-weight: 650; white-space: nowrap;
 }
-.tva-card-editions:is([data-card-color="red"], [data-card-color="blue"]) .tva-loki-choice > label:has(input:checked) { background: transparent; }
-.tva-card-editions input[type=radio] { accent-color: var(--tva-edition-color, var(--copper)); }
-.tva-loki-choice > .tva-add-on { padding: 0 .75rem .75rem; }
+.tva-color-option[data-card-color="red"] { --swatch: #d04152; }
+.tva-color-option[data-card-color="blue"] { --swatch: #2f82cf; }
+.tva-color-option:hover, .tva-color-option:has(input:checked) {
+    color: var(--paper); border-color: var(--swatch);
+    background: color-mix(in srgb, var(--swatch) 10%, var(--panel));
+}
+.tva-color-option:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.tva-color-radio { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.tva-color-dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--swatch); }
+.tva-color-count {
+    min-width: 1.05rem; padding: 0 .2rem; border-radius: 3px; text-align: center;
+    background: color-mix(in srgb, var(--swatch) 17%, var(--panel)); color: var(--paper);
+    font-size: .7rem; font-variant-numeric: tabular-nums;
+}
 .tva-field-row { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
-.tva-posters small { color: var(--muted); font-weight: 400; }
 .tva-poster-packs { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
 .tva-poster-pack { display: grid; gap: .45rem; padding: .75rem; border: 1px solid var(--line); border-radius: 4px; }
 .tva-poster-pack > label { display: grid; gap: .45rem; cursor: pointer; }
@@ -265,6 +276,21 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
 }
 .tva-add-on-buttons button:hover { border-color: var(--copper); }
 .tva-add-on-buttons button:disabled { opacity: .5; cursor: default; }
+.tva-picker-stepper {
+    gap: 0; min-height: 2.5rem; border: 1px solid var(--line); border-radius: 5px;
+    background: var(--ink);
+}
+.tva-picker-stepper button {
+    width: 2.2rem; height: 2.4rem; background: transparent; border: 0; border-radius: 4px;
+}
+.tva-picker-stepper button:hover { background: color-mix(in srgb, var(--copper) 12%, var(--panel)); }
+.tva-picker-stepper output { min-width: 1.6rem; font-size: .86rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tva-picker-stepper[data-empty="true"] {
+    border-color: var(--copper); background: color-mix(in srgb, var(--copper) 9%, var(--panel));
+}
+.tva-picker-stepper[data-empty="true"] button {
+    width: auto; padding: 0 .75rem; font-size: .8rem; color: var(--copper); white-space: nowrap;
+}
 .tva-subtotal { width: 100%; display: flex; justify-content: space-between; padding: .8rem 0; border-top: 1px solid var(--line); color: var(--muted); }
 .tva-subtotal strong { color: var(--paper); }
 .tva-actions { display: flex; gap: .55rem; flex-wrap: wrap; align-items: center; }
@@ -344,6 +370,14 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
     .tva-price { padding-bottom: 1rem; }
     .tva-viewer { min-height: 350px; }
     .tva-scene { min-height: 325px; }
+    .tva-version .tva-add-on-buttons button { width: min(2.25rem, 9vw); }
+    .tva-version .tva-add-on-buttons output { min-width: .95rem; }
+    .tva-picker-actions { gap: .45rem; }
+    .tva-picker-colors { gap: .25rem; }
+    .tva-color-option { padding-inline: .45rem; }
+    .tva-color-dot { width: .52rem; height: .52rem; }
+    .tva-picker-stepper button { width: 2rem; }
+    .tva-picker-stepper output { min-width: 1.25rem; }
 }
 @media (prefers-reduced-motion: reduce) { .tva-model { transition: none; } }
 @media (prefers-reduced-motion: reduce) {

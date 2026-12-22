@@ -6,7 +6,8 @@ const TVA_COD_FEE = 70;
 const TVA_EXTRA_CARD_PRICE = 100;
 const TVA_EXTRA_PACK_PRICE = 30;
 const TVA_MAX_EXTRAS = 98;
-const TVA_NO_EXTRAS = { loki: 0, pack1: 0, pack2: 0 };
+const TVA_NO_EXTRAS = { pack1: 0, pack2: 0 };
+const TVA_EDITION_NAMES = { loki: 'Loki Edition', custom: 'Custom Photo' };
 const TVA_POSTER_PACKS = [
     Array.from({ length: 4 }, (_, index) => `/assets/tva-poster-${String(index + 1).padStart(2, '0')}.jpg`),
     Array.from({ length: 4 }, (_, index) => `/assets/tva-poster-${String(index + 5).padStart(2, '0')}.jpg`)
@@ -121,7 +122,7 @@ const TVA_CARD_VERSIONS = [
     { id: 'blue', label: 'Blue Version', artwork: '/assets/tva-card-blue.png' }
 ];
 
-function TvaCard({ version, onVersionChange }) {
+function TvaCard({ version, onVersionChange, variants, canEdit, onQuantityChange }) {
     const [rotation, setRotation] = React.useState(-16);
     const [moving, setMoving] = React.useState(false);
     const drag = React.useRef(null);
@@ -154,13 +155,19 @@ function TvaCard({ version, onVersionChange }) {
                     <button type="button" onClick={() => setRotation(rotation + 180)}>↻ Show {back ? 'front' : 'back'}</button>
                 </div>
             </div>
-            <div className="tva-versions" role="group" aria-label="Card preview versions">
+            <div className="tva-versions" role="group" aria-label="Loki Edition colors">
                 {TVA_CARD_VERSIONS.map(option => (
-                    <button key={option.id} type="button" className="tva-version"
-                        aria-pressed={option.id === version.id} onClick={() => onVersionChange(option.id)}>
-                        <img src={option.artwork} alt="" width="1536" height="1024" />
-                        <span>{option.label}</span>
-                    </button>
+                    <div key={option.id} className="tva-version" data-selected={option.id === version.id}>
+                        <button type="button" aria-pressed={option.id === version.id} onClick={() => onVersionChange(option.id)}>
+                            <img src={option.artwork} alt="" width="1536" height="1024" />
+                            <span>{option.label}</span>
+                        </button>
+                        {canEdit && <TvaCardQuantity edition="loki" color={option.id} variants={variants}
+                            onChange={step => {
+                                onQuantityChange('loki', option.id, step);
+                                if (step > 0) onVersionChange(option.id);
+                            }} />}
+                    </div>
                 ))}
             </div>
         </div>
@@ -256,28 +263,87 @@ function TvaOrderHistory() {
     </div>;
 }
 
-function TvaAddOn({ label, price, included, extras, onChange }) {
-    return <div className="tva-add-on">
-        <small>₹{price} per extra</small>
-        <div className="tva-add-on-buttons">
-            {extras > 0 && <button type="button" aria-label={`Remove extra ${label}`}
-                onClick={() => onChange(-1)}>−</button>}
-            <output aria-label={`${label} quantity`}>{included + extras}</output>
-            <button type="button" aria-label={`Add extra ${label}`} disabled={extras >= TVA_MAX_EXTRAS}
-                onClick={() => onChange(1)}>+</button>
-        </div>
+function TvaQuantity({ label, quantity, canRemove, atLimit, onChange, compact = false }) {
+    return <div className={compact ? 'tva-add-on-buttons tva-picker-stepper' : 'tva-add-on-buttons'}
+        data-empty={quantity === 0}>
+        {canRemove && <button type="button" aria-label={`Remove ${label}`} onClick={() => onChange(-1)}>−</button>}
+        {(!compact || quantity > 0) && <output aria-label={`${label} quantity`}>{quantity}</output>}
+        <button type="button" aria-label={`Add ${label}`} disabled={atLimit} onClick={() => onChange(1)}>
+            {compact && quantity === 0 ? '+ Add' : '+'}
+        </button>
     </div>;
 }
 
-function tvaOrderItems(items) {
-    return [[items.loki, 'Loki Edition'], [items.custom, 'Custom Photo'], [items.pack1, 'Pack 1'], [items.pack2, 'Pack 2']]
+function TvaAddOn({ label, price, included, extras, onChange }) {
+    return <div className="tva-add-on">
+        <small>₹{price} per extra</small>
+        <TvaQuantity label={`extra ${label}`} quantity={included + extras} canRemove={extras > 0}
+            atLimit={extras >= TVA_MAX_EXTRAS} onChange={onChange} />
+    </div>;
+}
+
+function tvaCardVersion(color) {
+    return TVA_CARD_VERSIONS.find(option => option.id === color) || TVA_CARD_VERSIONS[0];
+}
+
+function tvaEditionQuantity(variants, edition) {
+    return variants.reduce((sum, item) => sum + (item.edition === edition ? item.quantity : 0), 0);
+}
+
+function TvaCardQuantity({ edition, color, variants, onChange, compact }) {
+    const quantity = variants.find(item => item.edition === edition && item.color === color)?.quantity ?? 0;
+    return <TvaQuantity label={`${TVA_EDITION_NAMES[edition]} ${tvaCardVersion(color).label}`}
+        quantity={quantity} canRemove={quantity > 0} atLimit={tvaEditionQuantity(variants, edition) > TVA_MAX_EXTRAS}
+        onChange={onChange} compact={compact} />;
+}
+
+function TvaEditionPicker({ edition, color, variants, onColorChange, onQuantityChange }) {
+    const title = TVA_EDITION_NAMES[edition];
+    const version = tvaCardVersion(color);
+    return <section className="tva-card-picker" aria-labelledby={`tva-picker-${edition}`}>
+        <header className="tva-picker-header">
+            <span className="tva-picker-art" data-side={edition === 'loki' ? 'front' : 'back'}
+                style={{ backgroundImage: `url("${version.artwork}")` }} aria-hidden="true" />
+            <div>
+                <h3 id={`tva-picker-${edition}`}>{title}</h3>
+                <p>{edition === 'loki' ? 'Ready-made with the Loki portrait' : 'Printed with your portrait'}</p>
+            </div>
+        </header>
+        <div className="tva-picker-actions">
+            <div className="tva-picker-colors" role="group" aria-label={`${title} color`}>
+                {TVA_CARD_VERSIONS.map(option => {
+                    const quantity = variants.find(item => item.edition === edition && item.color === option.id)?.quantity ?? 0;
+                    return <label key={option.id} className="tva-color-option" data-card-color={option.id}>
+                        <input className="tva-color-radio" type="radio" name={`tva-color-${edition}`} value={option.id}
+                            aria-label={quantity > 0 ? `${option.label}, ${quantity} added` : option.label}
+                            checked={color === option.id} onChange={() => onColorChange(edition, option.id)} />
+                        <span className="tva-color-dot" aria-hidden="true" />
+                        <span>{option.label.replace(' Version', '')}</span>
+                        {quantity > 0 && <span className="tva-color-count" aria-hidden="true">{quantity}</span>}
+                    </label>;
+                })}
+            </div>
+            <TvaCardQuantity edition={edition} color={color} variants={variants} compact
+                onChange={step => onQuantityChange(edition, color, step)} />
+        </div>
+    </section>;
+}
+
+function tvaOrderItems(items, variants, colors) {
+    const cards = variants ?? Object.keys(TVA_EDITION_NAMES).map(edition => ({
+        edition, color: colors?.[edition], quantity: items[edition]
+    }));
+    return [...cards.map(({ edition, color, quantity }) =>
+        [quantity, `${TVA_EDITION_NAMES[edition]} (${tvaCardVersion(color).label})`]),
+        [items.pack1, 'Pack 1'], [items.pack2, 'Pack 2']]
         .filter(([quantity]) => quantity > 0).map(([quantity, label]) => `${quantity} × ${label}`).join(' · ');
 }
 
 function TvaCardShop() {
     const [receipt, setReceipt] = React.useState(readTvaReceipt);
-    const [edition, setEdition] = React.useState('loki');
-    const [color, setColor] = React.useState(() => receipt?.color ?? 'original');
+    const [variants, setVariants] = React.useState([]);
+    const [viewColor, setViewColor] = React.useState('original');
+    const [pickerColors, setPickerColors] = React.useState({ loki: 'original', custom: 'original' });
     const [posterPack, setPosterPack] = React.useState(0);
     const [extras, setExtras] = React.useState(TVA_NO_EXTRAS);
     const [paymentMethod, setPaymentMethod] = React.useState('upi');
@@ -294,20 +360,36 @@ function TvaCardShop() {
     const panel = React.useRef(null);
     const codReceipt = receipt?.paymentMethod === 'cod';
     const closedReceipt = receiptStatus === 'confirmed' || receiptStatus === 'cancelled';
-    const selectedVersion = TVA_CARD_VERSIONS.find(option => option.id === color) || TVA_CARD_VERSIONS[0];
-    const colorLabel = selectedVersion.label;
-    const receiptColor = TVA_CARD_VERSIONS.find(option => option.id === receipt?.color)?.label;
-    const extraCost = extras.loki * TVA_EXTRA_CARD_PRICE + (extras.pack1 + extras.pack2) * TVA_EXTRA_PACK_PRICE;
-    const upiTotal = TVA_BASE_PRICE + extraCost;
+    const selectedVersion = tvaCardVersion(viewColor);
     const items = {
-        loki: Number(edition === 'loki') + extras.loki,
-        custom: Number(edition === 'custom'),
+        loki: tvaEditionQuantity(variants, 'loki'),
+        custom: tvaEditionQuantity(variants, 'custom'),
         pack1: Number(posterPack === 0) + extras.pack1,
         pack2: Number(posterPack === 1) + extras.pack2
     };
+    const cardCount = items.loki + items.custom;
+    const upiTotal = TVA_BASE_PRICE + Math.max(0, cardCount - 1) * TVA_EXTRA_CARD_PRICE
+        + (extras.pack1 + extras.pack2) * TVA_EXTRA_PACK_PRICE;
 
     function changeExtras(key, step) {
         setExtras(previous => ({ ...previous, [key]: Math.min(TVA_MAX_EXTRAS, Math.max(0, previous[key] + step)) }));
+        setError('');
+    }
+
+    function changePickerColor(edition, color) {
+        setPickerColors(previous => ({ ...previous, [edition]: color }));
+    }
+
+    function changeCardQuantity(edition, color, step) {
+        setVariants(previous => {
+            if (step > 0 && tvaEditionQuantity(previous, edition) > TVA_MAX_EXTRAS) return previous;
+            const current = previous.find(item => item.edition === edition && item.color === color);
+            if (!current) return step > 0 ? [...previous, { edition, color, quantity: 1 }] : previous;
+            return previous.map(item => item === current ? { ...item, quantity: item.quantity + step } : item)
+                .filter(item => item.quantity > 0);
+        });
+        if (step > 0) changePickerColor(edition, color);
+        setError('');
     }
 
     React.useEffect(() => {
@@ -358,11 +440,10 @@ function TvaCardShop() {
             const result = await tvaRequest('', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ...details, id: orderId.current, edition, color, posterPack, extras, paymentMethod,
-                    photo: edition === 'custom' ? photo.split(',')[1] : undefined })
+                body: JSON.stringify({ ...details, id: orderId.current, variants, posterPack, extras, paymentMethod,
+                    photo: items.custom > 0 ? photo.split(',')[1] : undefined })
             });
             setReceipt(result);
-            setColor(result.color ?? color);
             rememberTvaOrder(result.id);
             try { sessionStorage.setItem(TVA_RECEIPT_KEY, JSON.stringify(result)); } catch {}
             setPhoto('');
@@ -389,7 +470,8 @@ function TvaCardShop() {
                             moveTo(phase);
                         }}>{phase === 'payment' ? 'View order details' : 'Choose my card'} <span aria-hidden="true">↓</span></button>
                     </div>
-                    <TvaCard version={selectedVersion} onVersionChange={setColor} />
+                    <TvaCard version={selectedVersion} onVersionChange={setViewColor} variants={variants}
+                        canEdit={phase === 'customize'} onQuantityChange={changeCardQuantity} />
                 </section>
 
                 <section className="tva-order" ref={panel} tabIndex="-1" aria-labelledby="tva-form-heading">
@@ -397,61 +479,34 @@ function TvaCardShop() {
                         <p className="tva-kicker">TVA card + 4 Marvel posters</p>
                         {phase === 'payment' && celebrate && <TvaOrderCelebration />}
                         <h2 id="tva-form-heading">{phase === 'customize' ? 'Choose your card' : phase === 'shipping' ? 'Shipping and payment' : 'Order placed!'}</h2>
-                        <p>{phase === 'customize' ? 'Keep the Loki portrait shown in the 3D viewer, or upload your own for printing.'
-                            : phase === 'shipping' ? 'We’ll use these details to deliver your card and chosen four-poster pack.'
+                        <p>{phase === 'customize' ? 'Your ₹170 bundle includes one card and one four-poster pack.'
+                            : phase === 'shipping' ? 'Enter the delivery address and choose how to pay.'
                             : closedReceipt ? 'You can see this order in your order history.'
                             : codReceipt ? 'Thanks for your order. Pay when it arrives.' : 'Thanks for your order. We’ll confirm your payment after checking your screenshot on WhatsApp.'}</p>
                     </div>
                     {phase === 'customize' && (
                         <form onSubmit={event => {
                             event.preventDefault();
-                            if (edition === 'custom' && !photo) { setError('Add a passport-style portrait.'); return; }
+                            if (cardCount === 0) { setError('Add at least one card to your bundle.'); return; }
+                            if (items.custom > 0 && !photo) { setError('Add a passport-style portrait for your Custom Photo card.'); return; }
                             setError('');
                             moveTo('shipping');
                         }}>
-                            <fieldset className="tva-field tva-editions tva-card-editions" data-card-color={selectedVersion.id}>
-                                <legend>Card version</legend>
-                                <div>
-                                    <div className="tva-loki-choice">
-                                        <label>
-                                            <input type="radio" name="edition" checked={edition === 'loki'} onChange={() => { setEdition('loki'); setError(''); }} />
-                                            <span>Loki Edition
-                                                <span className="tva-edition-color">{colorLabel}</span>
-                                                <small>Ready-made card with the Loki portrait</small>
-                                            </span>
-                                        </label>
-                                        <TvaAddOn label="Loki Edition card" price={TVA_EXTRA_CARD_PRICE} included={Number(edition === 'loki')}
-                                            extras={extras.loki} onChange={step => changeExtras('loki', step)} />
-                                    </div>
-                                    <label className="tva-custom-choice">
-                                        <input type="radio" name="edition" checked={edition === 'custom'} onChange={() => { setEdition('custom'); setError(''); }} />
-                                        <span>Custom Photo
-                                            <span className="tva-edition-color">{colorLabel}</span>
-                                            <small>Printed with your own portrait</small>
-                                        </span>
-                                    </label>
-                                </div>
-                            </fieldset>
-                            <fieldset className="tva-field tva-colors">
-                                <legend>Card color</legend>
-                                <div>
-                                    {TVA_CARD_VERSIONS.map(option => (
-                                        <label key={option.id}>
-                                            <input type="radio" name="card-color" value={option.id} checked={color === option.id}
-                                                onChange={() => setColor(option.id)} />
-                                            <span>{option.label}</span>
-                                        </label>
-                                    ))}
-                                </div>
-                            </fieldset>
-                            {edition === 'custom' && <label className="tva-field">Portrait photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
+                            <div className="tva-card-configurator">
+                                <p className="tva-card-pricing">One card included <span aria-hidden="true">·</span> ₹{TVA_EXTRA_CARD_PRICE} per extra card</p>
+                                {Object.keys(TVA_EDITION_NAMES).map(edition => (
+                                    <TvaEditionPicker key={edition} edition={edition} color={pickerColors[edition]} variants={variants}
+                                        onColorChange={changePickerColor} onQuantityChange={changeCardQuantity} />
+                                ))}
+                            </div>
+                            {items.custom > 0 && <label className="tva-field">Portrait photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
                                 <small>{photoBusy ? 'Preparing photo…' : photo ? 'Photo ready: ' + photoName : 'JPG, PNG or WebP, up to 10 MB.'}</small>
                                 <small>Use a vertical, passport-style photo. Face the camera in even light with your head and shoulders centered against a plain background.</small>
                                 <small>Your photo is used for printing. The 3D viewer always shows the Loki Edition.</small>
+                                {items.custom > 1 && <small>All Custom Photo cards in this order use the same portrait.</small>}
                             </label>}
                             <fieldset className="tva-field tva-posters">
-                                <legend>Choose your four-poster Marvel pack</legend>
-                                <small>Select one of the two available sets.</small>
+                                <legend>Choose your included four-poster Marvel pack</legend>
                                 <div className="tva-poster-packs">
                                     {TVA_POSTER_PACKS.map((pack, index) => <div key={index} className="tva-poster-pack">
                                         <label>
@@ -466,15 +521,14 @@ function TvaCardShop() {
                                     </div>)}
                                 </div>
                             </fieldset>
-                            {extraCost > 0 && <p className="tva-subtotal" aria-live="polite">Subtotal with extras <strong>₹{upiTotal}</strong></p>}
+                            <p className="tva-subtotal" aria-live="polite">Subtotal including delivery <strong>₹{upiTotal}</strong></p>
                             {error && <p className="tva-error" role="alert">{error}</p>}
-                            <button className="tva-primary" disabled={edition === 'custom' && photoBusy}>Continue to shipping <span aria-hidden="true">→</span></button>
+                            <button className="tva-primary" disabled={items.custom > 0 && photoBusy}>Continue to shipping <span aria-hidden="true">→</span></button>
                         </form>
                     )}
                     {phase === 'shipping' && (
                         <form onSubmit={saveOrder}>
-                            <p>Card color: <strong>{colorLabel}</strong></p>
-                            {extraCost > 0 && <p>{tvaOrderItems(items)}</p>}
+                            <p>{tvaOrderItems(items, variants)}</p>
                             <label className="tva-field">Recipient name<input name="customer_name" autoComplete="shipping name" required maxLength="80" /></label>
                             <div className="tva-field-row">
                                 <label className="tva-field">Mobile number<input name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" pattern="[6-9][0-9]{9}" maxLength="10" required /></label>
@@ -500,8 +554,9 @@ function TvaCardShop() {
                         <div className="tva-payment">
                             <p className="tva-status">{receiptStatus === 'confirmed' ? 'Payment confirmed' : receiptStatus === 'cancelled' ? 'Cancelled' : codReceipt ? 'Cash on delivery' : 'Awaiting payment confirmation'}</p>
                             <p className="tva-order-id">Order <strong>{receipt.id}</strong></p>
-                            {receiptColor && <p>Card color: <strong>{receiptColor}</strong></p>}
-                            {receipt.items && <p>{tvaOrderItems(receipt.items)}</p>}
+                            {receipt.items
+                                ? <p>{tvaOrderItems(receipt.items, receipt.variants, receipt.colors ?? { loki: receipt.color, custom: receipt.color })}</p>
+                                : receipt.color && <p>Card color: <strong>{tvaCardVersion(receipt.color).label}</strong></p>}
                             {!closedReceipt && (codReceipt ? <p>Pay <strong>₹{receipt.amount}</strong> on delivery. Your total includes the ₹{TVA_COD_FEE} COD fee.</p> : <>
                                 <img className="payment-qr tva-qr" src={receipt.qr} width="256" height="256" alt="Yuzi Gallery UPI payment QR code" />
                                 <p>Pay <strong>₹{receipt.amount}</strong> and take a screenshot of your payment. Open WhatsApp, attach the screenshot, and send it with the prefilled order reference.</p>
@@ -517,8 +572,9 @@ function TvaCardShop() {
                                 orderId.current = '';
                                 setReceipt(null);
                                 setPhotoName('');
-                                setEdition('loki');
-                                setColor('original');
+                                setVariants([]);
+                                setViewColor('original');
+                                setPickerColors({ loki: 'original', custom: 'original' });
                                 setPosterPack(0);
                                 setExtras(TVA_NO_EXTRAS);
                                 setPaymentMethod('upi');

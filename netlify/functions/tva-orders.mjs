@@ -5,7 +5,7 @@ const CARD_COLORS = ['original', 'red', 'blue'];
 const EXTRA_CARD_PRICE = 100;
 const EXTRA_PACK_PRICE = 30;
 const MAX_EXTRAS = 98;
-const NO_EXTRAS = { loki: 0, pack1: 0, pack2: 0 };
+const NO_EXTRAS = { loki: 0, custom: 0, pack1: 0, pack2: 0 };
 const WHATSAPP = '917488468139';
 const QR_URL = '/qr.jpg';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -14,9 +14,11 @@ function json(data, status = 200) {
     return Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-function paymentDetails(id, amount, paymentMethod, items, color) {
+function paymentDetails(id, amount, paymentMethod, items, color, colors, variants) {
     const receipt = { id, amount, paymentMethod, color };
-    if (items && items.loki + items.custom + items.pack1 + items.pack2 > 2) receipt.items = items;
+    if (colors) receipt.colors = colors;
+    if (variants) receipt.variants = variants;
+    if (variants || (items && items.loki + items.custom + items.pack1 + items.pack2 > 2)) receipt.items = items;
     if (paymentMethod === 'cod') return receipt;
     const message = 'Hi Yuzi Gallery, I have paid ₹' + amount + ' for TVA order ' + id
         + '. I am attaching my payment screenshot for confirmation.';
@@ -56,6 +58,19 @@ function savedItems(items) {
     return Object.fromEntries(keys.map(key => [key, items[key]]));
 }
 
+function editionColors(colors) {
+    const { loki, custom } = colors ?? {};
+    return CARD_COLORS.includes(loki) && CARD_COLORS.includes(custom) ? { loki, custom } : null;
+}
+
+function cardVariants(value) {
+    if (!Array.isArray(value) || !value.length || value.length > 6 ||
+        !value.every(item => item && ['loki', 'custom'].includes(item.edition) && CARD_COLORS.includes(item.color) &&
+            validQuantity(item.quantity, MAX_EXTRAS + 1) && item.quantity > 0)) return null;
+    if (new Set(value.map(item => item.edition + '/' + item.color)).size !== value.length) return null;
+    return value.map(({ edition, color, quantity }) => ({ edition, color, quantity }));
+}
+
 function matchesSavedTotal(amount, paymentMethod, items) {
     if (!items) return amount === PRICES[paymentMethod];
     const cards = items.loki + items.custom;
@@ -76,25 +91,56 @@ function orderFrom(body) {
     if (typeof id !== 'string' || !UUID.test(id) || !name || name.length > 80) return null;
     if (!/^[6-9][0-9]{9}$/.test(phone) || !/^[1-9][0-9]{5}$/.test(pincode) || address.length < 8 || address.length > 360) return null;
     if (paymentMethod !== 'upi' && paymentMethod !== 'cod') return null;
-    if (!['loki', 'custom'].includes(edition) || !CARD_COLORS.includes(color) || ![0, 1].includes(selectedPosterPack)) return null;
-    if (!extras || !Object.keys(NO_EXTRAS).every(key => validQuantity(extras[key], MAX_EXTRAS))) return null;
-    const extraAmount = extras.loki * EXTRA_CARD_PRICE + (extras.pack1 + extras.pack2) * EXTRA_PACK_PRICE;
-    const order = { id, name, phone, address, pincode, color, paymentMethod, amount: PRICES[paymentMethod] + extraAmount };
+    if (![0, 1].includes(selectedPosterPack) || !extras) return null;
+    const { loki, custom = 0, pack1, pack2 } = extras;
+    if (![pack1, pack2].every(quantity => validQuantity(quantity, MAX_EXTRAS))) return null;
+    const packs = { pack1: Number(selectedPosterPack === 0) + pack1, pack2: Number(selectedPosterPack === 1) + pack2 };
+    const order = { id, name, phone, address, pincode, paymentMethod };
+
+    if (body.variants !== undefined) {
+        const variants = cardVariants(body.variants);
+        if (!variants) return null;
+        const items = variants.reduce((totals, item) => {
+            totals[item.edition] += item.quantity;
+            return totals;
+        }, { loki: 0, custom: 0, ...packs });
+        if (!savedItems(items)) return null;
+        const amount = PRICES[paymentMethod] + (items.loki + items.custom - 1) * EXTRA_CARD_PRICE + (pack1 + pack2) * EXTRA_PACK_PRICE;
+        // Previous order scripts reject this color value before writing a row.
+        return withPortrait({ ...order, color: 'variants', variants, items, amount, offer: 'combo-addons' }, items.custom, photo);
+    }
+
+    if (!['loki', 'custom'].includes(edition) || !CARD_COLORS.includes(color)) return null;
+    const colors = body.colors === undefined ? { loki: color, custom: color } : editionColors(body.colors);
+    if (!colors) return null;
+    if (![loki, custom].every(quantity => validQuantity(quantity, MAX_EXTRAS))) return null;
+    const extraAmount = (loki + custom) * EXTRA_CARD_PRICE + (pack1 + pack2) * EXTRA_PACK_PRICE;
+    const customCards = Number(edition === 'custom') + custom;
+    order.color = colors[edition];
+    order.amount = PRICES[paymentMethod] + extraAmount;
     if (extraAmount > 0) {
         // Use the existing Google order service's quantity-based combo payload for add-ons.
         order.offer = 'combo-addons';
         order.items = {
-            loki: Number(edition === 'loki') + extras.loki,
-            custom: Number(edition === 'custom'),
-            pack1: Number(selectedPosterPack === 0) + extras.pack1,
-            pack2: Number(selectedPosterPack === 1) + extras.pack2
+            loki: Number(edition === 'loki') + loki,
+            custom: customCards,
+            ...packs
         };
+        if (order.items.loki > 0 && customCards > 0 && colors.loki !== colors.custom) {
+            // Older order scripts reject this value before saving an incomplete color selection.
+            order.color = 'mixed';
+            order.colors = colors;
+        }
     } else {
         order.edition = edition;
         order.posterPack = selectedPosterPack;
         order.posters = posterPack(selectedPosterPack);
     }
-    if (edition === 'loki') return order;
+    return withPortrait(order, customCards, photo);
+}
+
+function withPortrait(order, customCards, photo) {
+    if (customCards === 0) return order;
     if (typeof photo !== 'string' || photo.length > 400000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(photo)) return null;
     const bytes = Buffer.from(photo, 'base64');
     if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes.at(-2) !== 0xff || bytes.at(-1) !== 0xd9) return null;
@@ -136,10 +182,23 @@ export default async function handler(request) {
         if (!result.ok || result.id !== order.id || !Object.hasOwn(PRICES, paymentMethod) || !matchesSavedTotal(result.amount, paymentMethod, items)) {
             throw new Error('No order acknowledgement');
         }
-        if (!CARD_COLORS.includes(color) || (!result.color && order.color !== 'original')) throw new Error('No card color acknowledgement');
+        const colors = color === 'mixed' ? editionColors(result.colors) : null;
+        const variants = color === 'variants' ? cardVariants(result.variants) : null;
+        const validMixedColor = colors && colors.loki !== colors.custom && items?.loki > 0 && items.custom > 0;
+        const validVariantColors = variants && items && ['loki', 'custom'].every(edition => items[edition] === variants.reduce(
+            (total, item) => total + (item.edition === edition ? item.quantity : 0), 0));
+        const validColor = CARD_COLORS.includes(color) || validMixedColor || validVariantColors;
+        const matchesVariants = !order.variants || (validVariantColors && variants.length === order.variants.length &&
+            items.pack1 === order.items.pack1 && items.pack2 === order.items.pack2 &&
+            order.variants.every(item => variants.some(saved => saved.edition === item.edition &&
+                saved.color === item.color && saved.quantity === item.quantity)));
+        if (!validColor || (!result.color && order.color !== 'original') ||
+            !matchesVariants || (order.colors && (colors?.loki !== order.colors.loki || colors?.custom !== order.colors.custom))) {
+            throw new Error('No card color acknowledgement');
+        }
         if (result.confirmed) return json({ error: 'This order has already been confirmed.' }, 409);
         if (result.cancelled) return json({ error: 'This order was cancelled. Place a new order to continue.' }, 409);
-        return json(paymentDetails(order.id, result.amount, paymentMethod, items, color), 201);
+        return json(paymentDetails(order.id, result.amount, paymentMethod, items, color, colors, variants), 201);
     } catch {
         return json({ error: statusLookup ? 'Order status is temporarily unavailable.' : 'We couldn’t verify the saved order. Please retry before paying.' }, 502);
     }

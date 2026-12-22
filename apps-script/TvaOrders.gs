@@ -13,6 +13,7 @@ const TVA_ITEM_HEADERS = {
   pack2: 'Marvel Pack 2 quantity'
 };
 const TVA_CARD_COLORS = { original: 'Original', red: 'Red Version', blue: 'Blue Version' };
+const TVA_CARD_EDITIONS = { loki: 'Loki Edition', custom: 'Custom Photo' };
 const TVA_ORDER_DETAIL_HEADERS = { ...TVA_ITEM_HEADERS, color: 'Card color' };
 
 function setupTvaOrders() {
@@ -71,14 +72,14 @@ function doPost(e) {
     const method = order.paymentMethod === undefined ? 'upi' : order.paymentMethod;
     const color = order.color === undefined ? 'original' : order.color;
     if (method !== 'upi' && method !== 'cod') return output({ ok: false });
-    if (!Object.keys(TVA_CARD_COLORS).includes(color)) return output({ ok: false });
     const legacy = ['loki', 'custom'].includes(order.edition) && [0, 1].includes(order.posterPack) ? {
       loki: Number(order.edition === 'loki'), custom: Number(order.edition === 'custom'),
       pack1: Number(order.posterPack === 0), pack2: Number(order.posterPack === 1)
     } : null;
     const items = order.items === undefined ? legacy : order.items;
+    const colorLabel = tvaColorLabel(color, order.colors, items, order.variants);
     if (order.offer !== undefined && order.offer !== TVA_OFFER.version) return output({ ok: false });
-    if (!TVA_ORDER_ID.test(order.id) || !validTvaItems(items) ||
+    if (!TVA_ORDER_ID.test(order.id) || !validTvaItems(items) || !colorLabel ||
         (order.offer === TVA_OFFER.version && items.pack1 + items.pack2 < 1) ||
         order.amount !== tvaTotal(items, method, order.offer) ||
         (items.custom > 0 && (typeof order.photo !== 'string' || !order.photo || order.photo.length > 400000))) return output({ ok: false });
@@ -109,7 +110,7 @@ function doPost(e) {
           '', '', cardVersion, method === 'cod' ? 'COD' : 'UPI'];
         const values = Array.from({ length: layout.width }, (_, index) => cells[index] ?? '');
         Object.keys(TVA_ITEM_HEADERS).forEach(key => { values[layout.indices[key]] = items[key]; });
-        values[layout.indices.color] = TVA_CARD_COLORS[color];
+        values[layout.indices.color] = colorLabel;
         sheet.appendRow(values);
         row = sheet.getLastRow();
         SpreadsheetApp.flush();
@@ -117,7 +118,7 @@ function doPost(e) {
       const saved = sheet.getRange(row, 1, 1, layout.width).getValues()[0];
       try { sendTvaNotification(settings, sheet, row, saved, layout); } catch { /* The scheduled retry reads unsent rows. */ }
       return output({ ok: true, id: saved[0], amount: saved[6], paymentMethod: saved[12] === 'COD' ? 'cod' : 'upi',
-        items: readTvaItems(saved, layout), color: readTvaColor(saved, layout),
+        items: readTvaItems(saved, layout), ...readTvaColors(saved, layout),
         confirmed: saved[7] === 'Confirmed', cancelled: saved[7] === 'Cancelled' });
     } finally {
       lock.releaseLock();
@@ -166,8 +167,57 @@ function readTvaItems(row, layout) {
   return validTvaItems(items) ? items : null;
 }
 
-function readTvaColor(row, layout) {
-  return Object.keys(TVA_CARD_COLORS).find(key => TVA_CARD_COLORS[key] === row[layout.indices.color]) || 'original';
+function validTvaVariants(variants, items) {
+  if (!items || !Array.isArray(variants) || !variants.length || variants.length > 6) return false;
+  const editions = Object.keys(TVA_CARD_EDITIONS);
+  const colors = Object.keys(TVA_CARD_COLORS);
+  const counts = { loki: 0, custom: 0 };
+  const seen = new Set();
+  for (const item of variants) {
+    if (!item || !editions.includes(item.edition) || !colors.includes(item.color) ||
+        !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > TVA_OFFER.maxQuantity) return false;
+    const key = item.edition + '/' + item.color;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    counts[item.edition] += item.quantity;
+  }
+  return editions.every(edition => counts[edition] === items[edition]);
+}
+
+function tvaColorLabel(color, colors, items, variants) {
+  const keys = Object.keys(TVA_CARD_COLORS);
+  if (keys.includes(color)) return TVA_CARD_COLORS[color];
+  if (color === 'variants') {
+    if (!validTvaVariants(variants, items)) return '';
+    return variants.map(({ edition, color, quantity }) =>
+      quantity + ' × ' + TVA_CARD_EDITIONS[edition] + ' (' + TVA_CARD_COLORS[color] + ')').join(' / ');
+  }
+  if (color !== 'mixed' || !items?.loki || !items.custom || !colors || colors.loki === colors.custom ||
+      !keys.includes(colors.loki) || !keys.includes(colors.custom)) return '';
+  return 'Loki Edition: ' + TVA_CARD_COLORS[colors.loki] + ' / Custom Photo: ' + TVA_CARD_COLORS[colors.custom];
+}
+
+function readTvaColors(row, layout) {
+  const keys = Object.keys(TVA_CARD_COLORS);
+  const segments = String(row[layout.indices.color] ?? '').split(' / ');
+  const [first, second] = segments;
+  if (/^\d+ × /.test(first)) {
+    const variants = segments.map(segment => {
+      const match = /^([1-9][0-9]?) × (Loki Edition|Custom Photo) \((Original|Red Version|Blue Version)\)$/.exec(segment);
+      if (!match) return null;
+      const [, quantity, edition, color] = match;
+      return {
+        edition: Object.keys(TVA_CARD_EDITIONS).find(key => TVA_CARD_EDITIONS[key] === edition),
+        color: keys.find(key => TVA_CARD_COLORS[key] === color),
+        quantity: Number(quantity)
+      };
+    });
+    if (validTvaVariants(variants, readTvaItems(row, layout))) return { color: 'variants', variants };
+  }
+  const loki = keys.find(key => 'Loki Edition: ' + TVA_CARD_COLORS[key] === first);
+  const custom = keys.find(key => 'Custom Photo: ' + TVA_CARD_COLORS[key] === second);
+  if (loki && custom && loki !== custom) return { color: 'mixed', colors: { loki, custom } };
+  return { color: keys.find(key => TVA_CARD_COLORS[key] === first) || 'original' };
 }
 
 function tvaOrderStatuses(sheet, ids) {
@@ -199,6 +249,7 @@ function sendTvaNotification(settings, sheet, row, order, layout) {
   if (!recipient || order[10] || MailApp.getRemainingDailyQuota() < 1) return;
   if (order[7] === 'Cancelled') return;
   const items = readTvaItems(order, layout);
+  const { color, colors, variants } = readTvaColors(order, layout);
   const itemLines = items ? [
     ['Loki Edition', items.loki],
     ['Custom Photo', items.custom],
@@ -215,7 +266,7 @@ function sendTvaNotification(settings, sheet, row, order, layout) {
     'Pincode: ' + order[5],
     'Total: ₹' + order[6],
     'Payment method: ' + (order[12] || 'UPI'),
-    'Card color: ' + TVA_CARD_COLORS[readTvaColor(order, layout)],
+    'Card color: ' + tvaColorLabel(color, colors, items, variants),
     ...itemLines,
     'Portrait: ' + (order[8] || 'Default Loki portrait'),
     order[12] === 'COD'
