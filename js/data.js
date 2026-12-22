@@ -674,3 +674,4 @@ window.comboData = comboData;
 window.sizeOptions = sizeOptions;
 window.storage = storage;
 window.saveToGoogleSheets = saveToGoogleSheets;
+window.tvaOffer = { cardPrice: 130, packPrice: 40, codFee: 70, maxQuantity: 99 };

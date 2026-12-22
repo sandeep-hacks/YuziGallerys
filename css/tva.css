@@ -193,10 +193,12 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
 .tva-editions small { display: block; margin-top: .2rem; }
 .tva-field-row { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .tva-posters small { color: var(--muted); font-weight: 400; }
-.tva-poster-packs { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
-.tva-poster-pack { display: grid; gap: .45rem; padding: .75rem; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
-.tva-poster-pack:has(input:checked) { border-color: var(--copper); background: var(--panel); }
-.tva-poster-pack input[type=radio] { width: auto; margin: 0; accent-color: var(--copper); }
+.tva-choice-grid, .tva-poster-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem; }
+.tva-quantity-choice, .tva-poster-pack { display: grid; gap: .55rem; padding: .75rem; border: 1px solid var(--line); border-radius: 4px; }
+.tva-quantity-choice small { display: block; margin-top: .2rem; }
+.tva-quantity-choice input, .tva-pack-quantity input { width: 5rem; padding: .45rem .55rem; text-align: center; }
+.tva-pack-quantity { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.tva-items-summary { color: var(--muted); }
 .tva-poster-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: .45rem; }
 .tva-poster-options img { aspect-ratio: 3/4; object-fit: cover; border-radius: 2px; width: 100%; background: linear-gradient(140deg,#473420,#1b1611); }
 .tva-subtotal { width: 100%; display: flex; justify-content: space-between; padding: .8rem 0; border-top: 1px solid var(--line); color: var(--muted); }
