@@ -3,9 +3,13 @@ import { runInNewContext } from 'node:vm';
 
 const catalog = { window: {} };
 runInNewContext(await readFile('js/data.js', 'utf8'), catalog, { timeout: 1000 });
+const marvel = new Map(catalog.window.categoryImages.Marvels.map(url => {
+    const image = new URL(url);
+    return [image.origin + image.pathname, url];
+}));
+if (marvel.size < 8) throw new Error('At least eight Marvel poster designs are required.');
 await mkdir('netlify/generated', { recursive: true });
-const offer = catalog.window.tvaOffer;
-await writeFile('netlify/generated/tva-offer.json', JSON.stringify(offer));
+await writeFile('netlify/generated/marvel-posters.json', JSON.stringify([...marvel.values()]));
 
 const files = ['css/styles.css', 'css/tva.css', 'js/scripts.js', 'js/data.js', 'js/tva.jsx', 'js/app.js', 'assets', 'qr.jpg'];
 await mkdir('dist', { recursive: true });
@@ -16,13 +20,13 @@ const product = {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: 'Loki TVA ID Card + 4 Marvel Posters',
-    description: `Get one Loki Edition or Custom Photo TVA card and four Marvel posters for ₹${offer.comboPrice}. Add extra cards for ₹${offer.extraCardPrice} and four-poster packs for ₹${offer.extraPackPrice} each. India delivery is included.`,
+    description: 'Choose a ready-made Loki Edition or a PVC TVA card with your own portrait. The combo includes your choice of one four-poster Marvel pack and delivery in India.',
     image: [site + '/assets/loki-card-artwork.png'],
     offers: {
         '@type': 'Offer',
         url: site + '/',
         priceCurrency: 'INR',
-        price: offer.comboPrice,
+        price: 170,
         availability: 'https://schema.org/InStock',
         seller: { '@type': 'Organization', name: 'Yuzi Gallery' }
     }
