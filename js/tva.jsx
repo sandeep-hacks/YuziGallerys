@@ -406,7 +406,7 @@ function TvaCardShop() {
                             <p className="tva-status">{receiptStatus === 'confirmed' ? 'Payment confirmed' : receiptStatus === 'cancelled' ? 'Cancelled' : codReceipt ? 'Cash on delivery' : 'Awaiting payment confirmation'}</p>
                             <p className="tva-order-id">Order <strong>{receipt.id}</strong></p>
                             {!closedReceipt && (codReceipt ? <p>Pay <strong>₹{receipt.amount}</strong> on delivery. Your total includes the ₹{TVA_COD_FEE} COD fee.</p> : <>
-                                <img className="tva-qr" src={receipt.qr} width="184" height="184" alt="Yuzi Gallery UPI payment QR code" />
+                                <img className="payment-qr tva-qr" src={receipt.qr} width="256" height="256" alt="Yuzi Gallery UPI payment QR code" />
                                 <p>Pay <strong>₹{receipt.amount}</strong> and take a screenshot of your payment. Open WhatsApp, attach the screenshot, and send it with the prefilled order reference.</p>
                                 <div className="tva-actions">
                                     {receipt.upi && <a className="tva-secondary" href={receipt.upi}>Open UPI app</a>}
