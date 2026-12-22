@@ -15,14 +15,14 @@ const site = 'https://yuzigallery.netlify.app';
 const product = {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: 'Loki TVA ID Card',
-    description: 'Order Loki Edition or Custom Photo PVC cards for ₹130 each with delivery in India. Add an optional pack of four Marvel posters for ₹40.',
+    name: 'Loki TVA ID Card + 4 Marvel Posters',
+    description: `Get one Loki Edition or Custom Photo TVA card and four Marvel posters for ₹${offer.comboPrice}. Add extra cards for ₹${offer.extraCardPrice} and four-poster packs for ₹${offer.extraPackPrice} each. India delivery is included.`,
     image: [site + '/assets/loki-card-artwork.png'],
     offers: {
         '@type': 'Offer',
         url: site + '/',
         priceCurrency: 'INR',
-        price: offer.cardPrice,
+        price: offer.comboPrice,
         availability: 'https://schema.org/InStock',
         seller: { '@type': 'Organization', name: 'Yuzi Gallery' }
     }
