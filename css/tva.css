@@ -215,6 +215,13 @@ body:has(.tva-page) #free-delivery-marquee-shell { display: none; }
 .tva-editions label:has(input:checked) { border-color: var(--copper); background: var(--panel); }
 .tva-editions input[type=radio] { width: auto; margin-top: .25rem; accent-color: var(--copper); }
 .tva-editions small { display: block; margin-top: .2rem; }
+.tva-colors > div { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
+.tva-colors label {
+    display: inline-flex; align-items: center; gap: .45rem; min-height: 2.5rem;
+    padding: .4rem .65rem; border: 1px solid var(--line); border-radius: 4px; cursor: pointer;
+}
+.tva-colors label:has(input:checked) { border-color: var(--copper); background: var(--panel); }
+.tva-colors input[type=radio] { width: auto; accent-color: var(--copper); }
 .tva-loki-choice { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 4px; }
 .tva-loki-choice:has(input:checked) { border-color: var(--copper); background: var(--panel); }
 .tva-editions .tva-loki-choice > label { flex: 1; border: 0; background: transparent; }

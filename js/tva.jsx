@@ -279,6 +279,7 @@ function tvaOrderItems(items) {
 
 function TvaCardShop() {
     const [edition, setEdition] = React.useState('loki');
+    const [color, setColor] = React.useState('original');
     const [posterPack, setPosterPack] = React.useState(0);
     const [extras, setExtras] = React.useState(TVA_NO_EXTRAS);
     const [paymentMethod, setPaymentMethod] = React.useState('upi');
@@ -296,6 +297,8 @@ function TvaCardShop() {
     const panel = React.useRef(null);
     const codReceipt = receipt?.paymentMethod === 'cod';
     const closedReceipt = receiptStatus === 'confirmed' || receiptStatus === 'cancelled';
+    const colorLabel = TVA_CARD_VERSIONS.find(option => option.id === color)?.label;
+    const receiptColor = TVA_CARD_VERSIONS.find(option => option.id === receipt?.color)?.label;
     const extraCost = extras.loki * TVA_EXTRA_CARD_PRICE + (extras.pack1 + extras.pack2) * TVA_EXTRA_PACK_PRICE;
     const upiTotal = TVA_BASE_PRICE + extraCost;
     const items = {
@@ -357,7 +360,7 @@ function TvaCardShop() {
             const result = await tvaRequest('', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ...details, id: orderId.current, edition, posterPack, extras, paymentMethod,
+                body: JSON.stringify({ ...details, id: orderId.current, edition, color, posterPack, extras, paymentMethod,
                     photo: edition === 'custom' ? photo.split(',')[1] : undefined })
             });
             setReceipt(result);
@@ -418,6 +421,18 @@ function TvaCardShop() {
                                     <label><input type="radio" name="edition" checked={edition === 'custom'} onChange={() => { setEdition('custom'); setError(''); }} /><span>Custom Photo<small>Printed with your own portrait</small></span></label>
                                 </div>
                             </fieldset>
+                            <fieldset className="tva-field tva-colors">
+                                <legend>Card color</legend>
+                                <div>
+                                    {TVA_CARD_VERSIONS.map(option => (
+                                        <label key={option.id}>
+                                            <input type="radio" name="card-color" value={option.id} checked={color === option.id}
+                                                onChange={() => setColor(option.id)} />
+                                            <span>{option.label}</span>
+                                        </label>
+                                    ))}
+                                </div>
+                            </fieldset>
                             {edition === 'custom' && <label className="tva-field">Portrait photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
                                 <small>{photoBusy ? 'Preparing photo…' : photo ? 'Photo ready: ' + photoName : 'JPG, PNG or WebP, up to 10 MB.'}</small>
                                 <small>Use a vertical, passport-style photo. Face the camera in even light with your head and shoulders centered against a plain background.</small>
@@ -447,6 +462,7 @@ function TvaCardShop() {
                     )}
                     {phase === 'shipping' && (
                         <form onSubmit={saveOrder}>
+                            <p>Card color: <strong>{colorLabel}</strong></p>
                             {extraCost > 0 && <p>{tvaOrderItems(items)}</p>}
                             <label className="tva-field">Recipient name<input name="customer_name" autoComplete="shipping name" required maxLength="80" /></label>
                             <div className="tva-field-row">
@@ -473,6 +489,7 @@ function TvaCardShop() {
                         <div className="tva-payment">
                             <p className="tva-status">{receiptStatus === 'confirmed' ? 'Payment confirmed' : receiptStatus === 'cancelled' ? 'Cancelled' : codReceipt ? 'Cash on delivery' : 'Awaiting payment confirmation'}</p>
                             <p className="tva-order-id">Order <strong>{receipt.id}</strong></p>
+                            {receiptColor && <p>Card color: <strong>{receiptColor}</strong></p>}
                             {receipt.items && <p>{tvaOrderItems(receipt.items)}</p>}
                             {!closedReceipt && (codReceipt ? <p>Pay <strong>₹{receipt.amount}</strong> on delivery. Your total includes the ₹{TVA_COD_FEE} COD fee.</p> : <>
                                 <img className="payment-qr tva-qr" src={receipt.qr} width="256" height="256" alt="Yuzi Gallery UPI payment QR code" />
@@ -490,6 +507,7 @@ function TvaCardShop() {
                                 setReceipt(null);
                                 setPhotoName('');
                                 setEdition('loki');
+                                setColor('original');
                                 setPosterPack(0);
                                 setExtras(TVA_NO_EXTRAS);
                                 setPaymentMethod('upi');

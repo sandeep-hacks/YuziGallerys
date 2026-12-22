@@ -1,6 +1,7 @@
 import marvelPosters from '../generated/marvel-posters.json' with { type: 'json' };
 
 const PRICES = { upi: 170, cod: 240 };
+const CARD_COLORS = ['original', 'red', 'blue'];
 const EXTRA_CARD_PRICE = 100;
 const EXTRA_PACK_PRICE = 30;
 const MAX_EXTRAS = 98;
@@ -13,8 +14,8 @@ function json(data, status = 200) {
     return Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-function paymentDetails(id, amount, paymentMethod, items) {
-    const receipt = { id, amount, paymentMethod };
+function paymentDetails(id, amount, paymentMethod, items, color) {
+    const receipt = { id, amount, paymentMethod, color };
     if (items && items.loki + items.custom + items.pack1 + items.pack2 > 2) receipt.items = items;
     if (paymentMethod === 'cod') return receipt;
     const message = 'Hi Yuzi Gallery, I have paid ₹' + amount + ' for TVA order ' + id
@@ -65,7 +66,7 @@ function matchesSavedTotal(amount, paymentMethod, items) {
 }
 
 function orderFrom(body) {
-    const { id, edition, photo, posterPack: selectedPosterPack, paymentMethod = 'upi', extras = NO_EXTRAS } = body;
+    const { id, edition, color = 'original', photo, posterPack: selectedPosterPack, paymentMethod = 'upi', extras = NO_EXTRAS } = body;
     const read = (key) => typeof body[key] === 'string' ? body[key].trim() : '';
     const name = read('customer_name');
     const phone = read('phone');
@@ -75,10 +76,10 @@ function orderFrom(body) {
     if (typeof id !== 'string' || !UUID.test(id) || !name || name.length > 80) return null;
     if (!/^[6-9][0-9]{9}$/.test(phone) || !/^[1-9][0-9]{5}$/.test(pincode) || address.length < 8 || address.length > 360) return null;
     if (paymentMethod !== 'upi' && paymentMethod !== 'cod') return null;
-    if (!['loki', 'custom'].includes(edition) || ![0, 1].includes(selectedPosterPack)) return null;
+    if (!['loki', 'custom'].includes(edition) || !CARD_COLORS.includes(color) || ![0, 1].includes(selectedPosterPack)) return null;
     if (!extras || !Object.keys(NO_EXTRAS).every(key => validQuantity(extras[key], MAX_EXTRAS))) return null;
     const extraAmount = extras.loki * EXTRA_CARD_PRICE + (extras.pack1 + extras.pack2) * EXTRA_PACK_PRICE;
-    const order = { id, name, phone, address, pincode, paymentMethod, amount: PRICES[paymentMethod] + extraAmount };
+    const order = { id, name, phone, address, pincode, color, paymentMethod, amount: PRICES[paymentMethod] + extraAmount };
     if (extraAmount > 0) {
         // Use the existing Google order service's quantity-based combo payload for add-ons.
         order.offer = 'combo-addons';
@@ -131,12 +132,14 @@ export default async function handler(request) {
         const result = await send({ order });
         const paymentMethod = result.paymentMethod || 'upi';
         const items = savedItems(result.items);
+        const color = result.color ?? 'original';
         if (!result.ok || result.id !== order.id || !Object.hasOwn(PRICES, paymentMethod) || !matchesSavedTotal(result.amount, paymentMethod, items)) {
             throw new Error('No order acknowledgement');
         }
+        if (!CARD_COLORS.includes(color) || (!result.color && order.color !== 'original')) throw new Error('No card color acknowledgement');
         if (result.confirmed) return json({ error: 'This order has already been confirmed.' }, 409);
         if (result.cancelled) return json({ error: 'This order was cancelled. Place a new order to continue.' }, 409);
-        return json(paymentDetails(order.id, result.amount, paymentMethod, items), 201);
+        return json(paymentDetails(order.id, result.amount, paymentMethod, items, color), 201);
     } catch {
         return json({ error: statusLookup ? 'Order status is temporarily unavailable.' : 'We couldn’t verify the saved order. Please retry before paying.' }, 502);
     }
