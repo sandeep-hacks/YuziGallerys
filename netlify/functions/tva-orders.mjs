@@ -1,4 +1,5 @@
 import marvelPosters from '../generated/marvel-posters.json' with { type: 'json' };
+import cardCatalog from '../../js/card-catalog.js';
 
 const PRICES = { upi: 170, cod: 240 };
 const CARD_COLORS = ['original', 'red', 'blue'];
@@ -20,7 +21,7 @@ function paymentDetails(id, amount, paymentMethod, items, color, colors, variant
     if (variants) receipt.variants = variants;
     if (variants || (items && items.loki + items.custom + items.pack1 + items.pack2 > 2)) receipt.items = items;
     if (paymentMethod === 'cod') return receipt;
-    const message = 'Hi Yuzi Gallery, I have paid ₹' + amount + ' for TVA order ' + id
+    const message = 'Hi Yuzi Gallery, I have paid ₹' + amount + ' for order ' + id
         + '. I am attaching my payment screenshot for confirmation.';
     const upiId = process.env.TVA_UPI_ID;
     return {
@@ -80,7 +81,7 @@ function matchesSavedTotal(amount, paymentMethod, items) {
     return (cards > 0 && packs > 0 && amount === combo) || (cards > 0 && amount === previousTotal);
 }
 
-function orderFrom(body) {
+function orderFrom(body, cart) {
     const { id, edition, color = 'original', photo, posterPack: selectedPosterPack, paymentMethod = 'upi', extras = NO_EXTRAS } = body;
     const read = (key) => typeof body[key] === 'string' ? body[key].trim() : '';
     const name = read('customer_name');
@@ -91,11 +92,16 @@ function orderFrom(body) {
     if (typeof id !== 'string' || !UUID.test(id) || !name || name.length > 80) return null;
     if (!/^[6-9][0-9]{9}$/.test(phone) || !/^[1-9][0-9]{5}$/.test(pincode) || address.length < 8 || address.length > 360) return null;
     if (paymentMethod !== 'upi' && paymentMethod !== 'cod') return null;
+    const order = { id, name, phone, address, pincode, paymentMethod };
+    if (cart) {
+        const amount = cardCatalog.subtotal(cart) + (paymentMethod === 'cod' ? cardCatalog.codFee : 0);
+        const requiresPortrait = cart.some(line => cardCatalog.products[line.id].edition === 'custom');
+        return withPortrait({ ...order, offer: 'card-cart', cart, amount }, Number(requiresPortrait), photo);
+    }
     if (![0, 1].includes(selectedPosterPack) || !extras) return null;
     const { loki, custom = 0, pack1, pack2 } = extras;
     if (![pack1, pack2].every(quantity => validQuantity(quantity, MAX_EXTRAS))) return null;
     const packs = { pack1: Number(selectedPosterPack === 0) + pack1, pack2: Number(selectedPosterPack === 1) + pack2 };
-    const order = { id, name, phone, address, pincode, paymentMethod };
 
     if (body.variants !== undefined) {
         const variants = cardVariants(body.variants);
@@ -172,14 +178,31 @@ export default async function handler(request) {
         let body;
         try { body = JSON.parse(raw); } catch { return json({ error: 'Invalid request.' }, 400); }
         if (statusLookup) return await readStatuses(send, body?.ids);
-        const order = body && typeof body === 'object' && !Array.isArray(body) ? orderFrom(body) : null;
+        let cart;
+        if (body?.cart !== undefined) {
+            cart = cardCatalog.normalize(body.cart);
+            if (!cart) return json({ error: 'Check the items and quantities in your cart.' }, 400);
+            if (cardCatalog.subtotal(cart) < cardCatalog.minimum) {
+                return json({ error: `Add at least ₹${cardCatalog.minimum} of items before checkout.` }, 400);
+            }
+        }
+        const order = body && typeof body === 'object' && !Array.isArray(body) ? orderFrom(body, cart) : null;
         if (!order) return json({ error: 'Check your portrait and shipping details.' }, 400);
 
         const result = await send({ order });
         const paymentMethod = result.paymentMethod || 'upi';
+        if (!result.ok || result.id !== order.id) throw new Error('No order acknowledgement');
+        if (result.confirmed) return json({ error: 'This order has already been confirmed.' }, 409);
+        if (result.cancelled) return json({ error: 'This order was cancelled. Place a new order to continue.' }, 409);
+        if (order.cart) {
+            const savedCart = cardCatalog.normalize(result.cart);
+            if (!savedCart || order.amount !== result.amount || order.paymentMethod !== paymentMethod ||
+                JSON.stringify(savedCart) !== JSON.stringify(order.cart)) throw new Error('No cart acknowledgement');
+            return json({ ...paymentDetails(order.id, result.amount, paymentMethod), cart: savedCart }, 201);
+        }
         const items = savedItems(result.items);
         const color = result.color ?? 'original';
-        if (!result.ok || result.id !== order.id || !Object.hasOwn(PRICES, paymentMethod) || !matchesSavedTotal(result.amount, paymentMethod, items)) {
+        if (!Object.hasOwn(PRICES, paymentMethod) || !matchesSavedTotal(result.amount, paymentMethod, items)) {
             throw new Error('No order acknowledgement');
         }
         const colors = color === 'mixed' ? editionColors(result.colors) : null;
@@ -196,8 +219,6 @@ export default async function handler(request) {
             !matchesVariants || (order.colors && (colors?.loki !== order.colors.loki || colors?.custom !== order.colors.custom))) {
             throw new Error('No card color acknowledgement');
         }
-        if (result.confirmed) return json({ error: 'This order has already been confirmed.' }, 409);
-        if (result.cancelled) return json({ error: 'This order was cancelled. Place a new order to continue.' }, 409);
         return json(paymentDetails(order.id, result.amount, paymentMethod, items, color, colors, variants), 201);
     } catch {
         return json({ error: statusLookup ? 'Order status is temporarily unavailable.' : 'We couldn’t verify the saved order. Please retry before paying.' }, 502);

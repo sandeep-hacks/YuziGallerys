@@ -1,6 +1,6 @@
 const TVA_TAB = 'TVA Orders';
 const TVA_ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-// Pricing mirrors window.tvaOffer in js/data.js.
+// Preserve the earlier TVA checkout pricing for legacy requests.
 const TVA_OFFER = {
   version: 'combo-addons', comboPrice: 170, extraCardPrice: 100, extraPackPrice: 30, codFee: 70, maxQuantity: 99
 };
@@ -14,7 +14,17 @@ const TVA_ITEM_HEADERS = {
 };
 const TVA_CARD_COLORS = { original: 'Original', red: 'Red Version', blue: 'Blue Version' };
 const TVA_CARD_EDITIONS = { loki: 'Loki Edition', custom: 'Custom Photo' };
-const TVA_ORDER_DETAIL_HEADERS = { ...TVA_ITEM_HEADERS, color: 'Card color' };
+const TVA_CART_MINIMUM = 170;
+const TVA_CART_PRODUCTS = {
+  ...Object.fromEntries(Object.entries(TVA_CARD_EDITIONS).flatMap(([edition, name]) =>
+    Object.entries(TVA_CARD_COLORS).map(([color, version]) => [
+      'tva-' + edition + '-' + color, { label: 'TVA ' + name + ' (' + version + ')', price: 130, quantityKey: edition }
+    ]))),
+  'oscorp-id': { label: 'Oscorp ID Card', price: 130 },
+  'marvel-pack-1': { label: 'Marvel Pack 1', price: 40, quantityKey: 'pack1' },
+  'marvel-pack-2': { label: 'Marvel Pack 2', price: 40, quantityKey: 'pack2' }
+};
+const TVA_ORDER_DETAIL_HEADERS = { ...TVA_ITEM_HEADERS, color: 'Card color', cart: 'Cart items' };
 
 function setupTvaOrders() {
   const settings = PropertiesService.getScriptProperties();
@@ -72,16 +82,34 @@ function doPost(e) {
     const method = order.paymentMethod === undefined ? 'upi' : order.paymentMethod;
     const color = order.color === undefined ? 'original' : order.color;
     if (method !== 'upi' && method !== 'cod') return output({ ok: false });
+    if (!TVA_ORDER_ID.test(order.id)) return output({ ok: false });
+    const isCartOrder = order.offer === 'card-cart';
+    if (!isCartOrder && order.offer !== undefined && order.offer !== TVA_OFFER.version) return output({ ok: false });
+    const cart = isCartOrder ? normalizeTvaCart(order.cart) : null;
+    if (isCartOrder && !cart) return output({ ok: false });
     const legacy = ['loki', 'custom'].includes(order.edition) && [0, 1].includes(order.posterPack) ? {
       loki: Number(order.edition === 'loki'), custom: Number(order.edition === 'custom'),
       pack1: Number(order.posterPack === 0), pack2: Number(order.posterPack === 1)
     } : null;
-    const items = order.items === undefined ? legacy : order.items;
-    const colorLabel = tvaColorLabel(color, order.colors, items, order.variants);
-    if (order.offer !== undefined && order.offer !== TVA_OFFER.version) return output({ ok: false });
-    if (!TVA_ORDER_ID.test(order.id) || !validTvaItems(items) || !colorLabel ||
-        (order.offer === TVA_OFFER.version && items.pack1 + items.pack2 < 1) ||
-        order.amount !== tvaTotal(items, method, order.offer) ||
+    let items, colorLabel, expectedAmount;
+    if (cart) {
+      items = { loki: 0, custom: 0, pack1: 0, pack2: 0 };
+      for (const line of cart) {
+        const key = TVA_CART_PRODUCTS[line.id].quantityKey;
+        if (key) items[key] += line.quantity;
+      }
+      const subtotal = cart.reduce((sum, line) => sum + TVA_CART_PRODUCTS[line.id].price * line.quantity, 0);
+      if (subtotal < TVA_CART_MINIMUM) return output({ ok: false });
+      expectedAmount = subtotal + (method === 'cod' ? TVA_OFFER.codFee : 0);
+      colorLabel = tvaCartLabels(cart.filter(line => line.id.startsWith('tva-'))).join(' / ');
+    } else {
+      items = order.items === undefined ? legacy : order.items;
+      colorLabel = tvaColorLabel(color, order.colors, items, order.variants);
+      if (!validTvaItems(items) || !colorLabel ||
+          (order.offer === TVA_OFFER.version && items.pack1 + items.pack2 < 1)) return output({ ok: false });
+      expectedAmount = tvaTotal(items, method, order.offer);
+    }
+    if (order.amount !== expectedAmount ||
         (items.custom > 0 && (typeof order.photo !== 'string' || !order.photo || order.photo.length > 400000))) return output({ ok: false });
 
     const lock = LockService.getScriptLock();
@@ -104,21 +132,24 @@ function doPost(e) {
             folder.createFile(Utilities.newBlob(Utilities.base64Decode(order.photo), 'image/jpeg', filename));
           photoLink = portrait.getUrl();
         }
-        const cardVersion = items.loki && items.custom ? 'Loki Edition + Custom Photo' : items.loki ? 'Loki Edition' : 'Custom Photo';
+        const cardVersion = cart ? 'Card shop cart' : items.loki && items.custom ? 'Loki Edition + Custom Photo' : items.loki ? 'Loki Edition' : 'Custom Photo';
         const cells = [order.id, new Date(), tvaText(order.name), tvaText(order.phone), tvaText(order.address),
           tvaText(order.pincode), order.amount, method === 'cod' ? 'Pending COD collection' : 'Pending WhatsApp confirmation', photoLink,
           '', '', cardVersion, method === 'cod' ? 'COD' : 'UPI'];
         const values = Array.from({ length: layout.width }, (_, index) => cells[index] ?? '');
         Object.keys(TVA_ITEM_HEADERS).forEach(key => { values[layout.indices[key]] = items[key]; });
         values[layout.indices.color] = colorLabel;
+        if (cart) values[layout.indices.cart] = tvaCartLabels(cart).join('\n');
         sheet.appendRow(values);
         row = sheet.getLastRow();
         SpreadsheetApp.flush();
       }
       const saved = sheet.getRange(row, 1, 1, layout.width).getValues()[0];
       try { sendTvaNotification(settings, sheet, row, saved, layout); } catch { /* The scheduled retry reads unsent rows. */ }
+      const savedCart = readTvaCart(saved, layout);
       return output({ ok: true, id: saved[0], amount: saved[6], paymentMethod: saved[12] === 'COD' ? 'cod' : 'upi',
         items: readTvaItems(saved, layout), ...readTvaColors(saved, layout),
+        ...(savedCart ? { cart: savedCart } : {}),
         confirmed: saved[7] === 'Confirmed', cancelled: saved[7] === 'Cancelled' });
     } finally {
       lock.releaseLock();
@@ -136,6 +167,35 @@ function validTvaItems(items) {
   return items && Object.keys(TVA_ITEM_HEADERS).every(key =>
     Number.isInteger(items[key]) && items[key] >= 0 && items[key] <= TVA_OFFER.maxQuantity
   ) && items.loki + items.custom > 0;
+}
+
+function normalizeTvaCart(cart) {
+  const allowed = Object.keys(TVA_CART_PRODUCTS);
+  if (!Array.isArray(cart) || !cart.length || cart.length > allowed.length) return null;
+  const seen = new Set();
+  for (const line of cart) {
+    if (!line || !allowed.includes(line.id) || !Number.isInteger(line.quantity) ||
+        line.quantity < 1 || line.quantity > TVA_OFFER.maxQuantity || seen.has(line.id)) return null;
+    seen.add(line.id);
+  }
+  return cart.map(({ id, quantity }) => ({ id, quantity }));
+}
+
+function tvaCartLabels(cart) {
+  return cart.map(line => line.quantity + ' × ' + TVA_CART_PRODUCTS[line.id].label);
+}
+
+function readTvaCart(row, layout) {
+  const cell = row[layout.indices.cart];
+  if (typeof cell !== 'string' || !cell) return null;
+  return normalizeTvaCart(cell.split('\n').map(line => {
+    const match = /^([1-9][0-9]?) × (.+)$/.exec(line);
+    if (!match) return null;
+    return {
+      id: Object.keys(TVA_CART_PRODUCTS).find(key => TVA_CART_PRODUCTS[key].label === match[2]),
+      quantity: Number(match[1])
+    };
+  }));
 }
 
 function tvaTotal(items, method, offerVersion) {
@@ -249,6 +309,7 @@ function sendTvaNotification(settings, sheet, row, order, layout) {
   if (!recipient || order[10] || MailApp.getRemainingDailyQuota() < 1) return;
   if (order[7] === 'Cancelled') return;
   const items = readTvaItems(order, layout);
+  const cart = readTvaCart(order, layout);
   const { color, colors, variants } = readTvaColors(order, layout);
   const itemLines = items ? [
     ['Loki Edition', items.loki],
@@ -257,7 +318,7 @@ function sendTvaNotification(settings, sheet, row, order, layout) {
     ['Marvel Pack 2 (4 posters per pack)', items.pack2]
   ].filter(([, quantity]) => quantity > 0).map(([label, quantity]) => quantity + ' × ' + label)
     : ['Card version: ' + (order[11] || 'Custom Photo')];
-  MailApp.sendEmail(recipient, 'Yuzi Gallery TVA order ' + order[0], [
+  MailApp.sendEmail(recipient, 'Yuzi Gallery ' + (cart ? 'card shop' : 'TVA') + ' order ' + order[0], [
     'Status: ' + order[7],
     'Order ID: ' + order[0],
     'Name: ' + order[2],
@@ -266,9 +327,8 @@ function sendTvaNotification(settings, sheet, row, order, layout) {
     'Pincode: ' + order[5],
     'Total: ₹' + order[6],
     'Payment method: ' + (order[12] || 'UPI'),
-    'Card color: ' + tvaColorLabel(color, colors, items, variants),
-    ...itemLines,
-    'Portrait: ' + (order[8] || 'Default Loki portrait'),
+    ...(cart ? tvaCartLabels(cart) : ['Card color: ' + tvaColorLabel(color, colors, items, variants), ...itemLines]),
+    'Portrait: ' + (order[8] || (cart ? 'No custom portrait' : 'Default Loki portrait')),
     order[12] === 'COD'
       ? 'Collect ₹' + order[6] + ' on delivery, then update the payment status in the order sheet.'
       : 'Review the WhatsApp screenshot and payment, then update the payment status in the order sheet.'

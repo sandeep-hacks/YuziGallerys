@@ -66,110 +66,6 @@ function useCart() {
     return useContext(CartContext);
 }
 
-function Navbar() {
-    const { cartCount } = useCart();
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-    const categories = [
-        "Naruto",
-        "One Piece",
-        "Attack on Titan",
-        "Demon Slayer",
-        "Jujutsu Kaisen",
-        "Dragon Ball",
-        "Anime Movies",
-        "All Anime",
-        "My Hero Academia",
-        "Blue Lock",
-        "Sports",
-        "Gamers",
-        "DC",
-        "Marvels",
-        "Mythology",
-        "Quotes"
-    ];
-    return (
-        <nav className="bg-white/95 backdrop-blur-sm border-b border-gray-200 sticky top-0 z-10">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex justify-between h-16">
-                    <div className="flex items-center flex-1 min-w-0">
-                        {/* Modified container to allow flex shrinking and proper spacing */}
-
-                        <a href="#home" className="flex-shrink-0 font-bold text-xl">
-                            <span className="brand-shiny" aria-label="Yuzi Gallery">YuziGallery</span>
-                        </a>
-                        <img
-                            src="https://ik.imagekit.io/gbhkmaml0k/logo.png?updatedAt=1758704539964"
-                            alt="Yuzi Gallery Logo"
-                            className="poster-brand-icon h-8 w-8 ml-2 flex-shrink-0"
-                        />
-
-                        {/* Desktop Navigation with Custom Scrollbar */}
-                        <div className="hidden md:block md:ml-4 flex-1 mx-4 min-w-0">
-                            <div
-                                className="overflow-x-auto whitespace-nowrap custom-scrollbar pb-2"
-                                style={{ display: 'flex', alignItems: 'center' }}
-                            >
-                                {categories.map(category => (
-                                    <a
-                                        key={category}
-                                        href={`#category-${category.toLowerCase().replace(/\s+/g, '-')}`}
-                                        className="nav-link"
-                                        style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
-                                    >
-                                        {category}
-                                    </a>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-
-
-                    <div className="poster-nav-tools flex items-center">
-                        <a href="/" className="text-amber-800 font-bold text-xs sm:text-sm px-2 whitespace-nowrap">TVA Cards</a>
-                        <ShopThemeSwitch />
-                        <a id="cart-link" href="#cart" className="text-gray-700 hover:text-blue-600 p-2 relative">
-                            <i id="cart-icon" className="fas fa-shopping-cart text-lg"></i>
-                            {cartCount > 0 && (
-                                <span className="absolute top-0 right-0 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs">
-                                    {cartCount}
-                                </span>
-                            )}
-                        </a>
-                        <a href="#my-orders" className="text-gray-700 hover:text-blue-600 p-2 ml-2">
-                            <i className="fas fa-history text-lg"></i>
-                        </a>
-                        <button
-                            className="md:hidden ml-4 p-2"
-                            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                        >
-                            <i className={`fas ${mobileMenuOpen ? 'fa-times' : 'fa-bars'} text-lg`}></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            {/* Mobile menu */}
-            {mobileMenuOpen && (
-                <div className="md:hidden bg-white border-t">
-                    <div className="px-2 pt-2 pb-3 space-y-1">
-                        {categories.map(category => (
-                            <a
-                                key={category}
-                                href={`#category-${category.toLowerCase().replace(/\s+/g, '-')}`}
-                                className="text-gray-700 hover:text-blue-600 block px-3 py-2 text-base font-medium"
-                                onClick={() => setMobileMenuOpen(false)}
-                            >
-                                {category}
-                            </a>
-                        ))}
-                    </div>
-                </div>
-            )}
-        </nav>
-
-    );
-}
-
 function PosterCard({ poster, onSelect }) {
     // Always show A4/12x18/18x24 prices
     return (
@@ -1218,24 +1114,8 @@ function Home() {
     const [selectedPoster, setSelectedPoster] = useState(null);
     const [selectedCombo, setSelectedCombo] = useState(null);
     const [comboType, setComboType] = useState(null);
-    const [sliderIndex, setSliderIndex] = useState(0);
 
     const categories = [...new Set(posterData.map(poster => poster.category))];
-
-    // Example slider images (replace with your own images if needed)
-    const sliderImages = [
-        'https://ik.imagekit.io/gbhkmaml0k/naruto/aot/Anime%20Movies.png?updatedAt=1759098600292',
-        'https://ik.imagekit.io/gbhkmaml0k/naruto/aot/Anime%20Movies%20(1).png?updatedAt=1759100711643',
-        'https://ik.imagekit.io/gbhkmaml0k/naruto/aot/bv.png?updatedAt=1759100704798',
-    ];
-
-    // Auto-slide every 4 seconds
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            setSliderIndex((sliderIndex + 1) % sliderImages.length);
-        }, 4000);
-        return () => clearTimeout(timer);
-    }, [sliderIndex]);
 
     // Scroll Animation Observer
     useEffect(() => {
@@ -1257,61 +1137,7 @@ function Home() {
 
     return (
         <div>
-            {/* Hero Section with Image Slider (reduced height, with arrows) */}
-            <section className="gradient-hero text-white pt-10 pb-6 md:pt-16 md:pb-10 animate-on-scroll fade-in-up">
-                <div className="max-w-7xl mx-auto px-4 flex flex-col items-center">
-                    <div className="w-full max-w-2xl relative mb-4">
-                        {/* Left Arrow */}
-                        <button
-                            className="absolute left-2 top-1/2 transform -translate-y-1/2 bg-blue-700 bg-opacity-70 hover:bg-opacity-90 text-white rounded-full w-8 h-8 flex items-center justify-center z-10 focus:outline-none"
-                            style={{ boxShadow: '0 2px 8px #0002' }}
-                            onClick={() => setSliderIndex((sliderIndex - 1 + sliderImages.length) % sliderImages.length)}
-                            aria-label="Previous slide"
-                        >
-                            <i className="fas fa-chevron-left"></i>
-                        </button>
-                        <img
-                            src={sliderImages[sliderIndex]}
-                            alt={`Slide ${sliderIndex + 1}`}
-                            className="rounded-lg shadow-lg w-full h-36 md:h-48 object-cover transition-all duration-500"
-                        />
-                        {/* Right Arrow */}
-                        <button
-                            className="absolute right-2 top-1/2 transform -translate-y-1/2 bg-blue-700 bg-opacity-70 hover:bg-opacity-90 text-white rounded-full w-8 h-8 flex items-center justify-center z-10 focus:outline-none"
-                            style={{ boxShadow: '0 2px 8px #0002' }}
-                            onClick={() => setSliderIndex((sliderIndex + 1) % sliderImages.length)}
-                            aria-label="Next slide"
-                        >
-                            <i className="fas fa-chevron-right"></i>
-                        </button>
-                        {/* Pagination Dots */}
-                        <div className="absolute bottom-2 left-1/2 transform -translate-x-1/2 flex space-x-2">
-                            {sliderImages.map((_, idx) => (
-                                <button
-                                    key={idx}
-                                    className={`w-2.5 h-2.5 rounded-full border-2 border-white focus:outline-none transition-all duration-200 ${sliderIndex === idx ? 'bg-white' : 'bg-blue-400'}`}
-                                    onClick={() => setSliderIndex(idx)}
-                                    aria-label={`Go to slide ${idx + 1}`}
-                                />
-                            ))}
-                        </div>
-                    </div>
-                    <h1 className="text-2xl md:text-3xl font-bold mb-3">Anime, Marvel &amp; Wall Posters</h1>
-                    <p className="text-base mb-4">Shop wall posters in India. Browse anime, Marvel, gaming and sports prints, or order a custom poster.</p>
-                    <div className="flex flex-col sm:flex-row justify-center space-y-2 sm:space-y-0 sm:space-x-3">
-                        <button className="btn-primary text-sm" onClick={() => window.location.hash = '#shop'}>Shop Now</button>
-                        <a
-                            href="https://wa.me/7488468139?text=I%20want%20to%20create%20a%20custom%20poster"
-                            className="btn-outline text-sm"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            Create Custom Poster
-                            <div style={{ fontSize: '11px', opacity: 0.9 }}> (No extra Charges)</div>
-                        </a>
-                    </div>
-                </div>
-            </section>
+            <PosterShopIntro />
 
             {/* Promotional Banner */}
             <section className="bg-gradient-to-r from-yellow-50 to-orange-50 border-y border-yellow-200 py-6 animate-on-scroll fade-in-up">
@@ -1335,8 +1161,7 @@ function Home() {
             </section>
 
             {/* Categories - Grid Layout */}
-            <section className="py-12 max-w-7xl mx-auto px-4">
-                <a id="shop-by-category"></a>
+            <section id="shop-by-category" className="py-12 max-w-7xl mx-auto px-4">
                 <h2 className="text-3xl font-bold mb-8 text-center animate-on-scroll fade-in-up">Shop By Category</h2>
 
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-6">
@@ -2015,7 +1840,7 @@ function Home() {
             </section>
 
             {/* Combos Section */}
-            <section className="py-8 max-w-5xl mx-auto px-4">
+            <section id="poster-combos" className="py-8 max-w-5xl mx-auto px-4">
                 <h2 className="text-2xl font-bold mb-6 text-center animate-on-scroll fade-in-up">Special Offers</h2>
 
                 <div className="mb-8 max-w-md mx-auto">
@@ -2324,11 +2149,11 @@ function App() {
 
             if (hash === '') {
                 setCurrentView(defaultView);
-            } else if (hash === 'cards') {
-                setCurrentView('cards');
+            } else if (CARD_SHOP_PAGES.includes(hash)) {
+                setCurrentView(hash);
             } else if (hash === 'tva-orders') {
                 setCurrentView('tva-orders');
-            } else if (hash === 'posters' || hash === 'home' || hash === 'shop') {
+            } else if (['posters', 'home', 'shop', 'shop-by-category', 'poster-combos'].includes(hash)) {
                 setCurrentView('home');
                 setRouteParam(null);
                 setActiveCategory(null);
@@ -2404,8 +2229,8 @@ function App() {
         <ShopThemeProvider defaultTheme="light">
         <CartProvider>
             <div className="min-h-screen flex flex-col">
-                {currentView === 'cards' ? <TvaCardShop /> : currentView === 'tva-orders' ? <TvaOrderHistory /> : <>
-                <Navbar />
+                {CARD_SHOP_PAGES.includes(currentView) ? <TvaCardShop page={currentView} /> : currentView === 'tva-orders' ? <TvaOrderHistory /> : <>
+                <PosterShopNavigation view={currentView} />
                 <main className="flex-grow">
                     {renderView()}
                 </main>

@@ -11,7 +11,7 @@ if (marvel.size < 8) throw new Error('At least eight Marvel poster designs are r
 await mkdir('netlify/generated', { recursive: true });
 await writeFile('netlify/generated/marvel-posters.json', JSON.stringify([...marvel.values()]));
 
-const files = ['css/styles.css', 'css/tva.css', 'js/scripts.js', 'js/data.js', 'js/tva.jsx', 'js/app.js', 'assets', 'qr.jpg'];
+const files = ['css/styles.css', 'css/tva.css', 'js/scripts.js', 'js/data.js', 'js/card-catalog.js', 'js/tva.jsx', 'js/card-shop.jsx', 'js/poster-shop.jsx', 'js/app.js', 'assets', 'qr.jpg'];
 await mkdir('dist', { recursive: true });
 await Promise.all(files.map(file => cp(file, 'dist/' + file, { recursive: true })));
 
@@ -19,14 +19,14 @@ const site = new URL(process.env.URL || 'https://yuzigallery.netlify.app').origi
 const product = {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: 'Loki TVA ID Card + 4 Marvel Posters',
-    description: 'Choose a ready-made Loki Edition or a PVC TVA card with your own portrait. The combo includes your choice of one four-poster Marvel pack and delivery in India.',
+    name: 'Loki TVA ID Card',
+    description: 'Choose a ready-made Loki Edition or a PVC TVA card with your own portrait. Add more cards or four-poster Marvel packs to reach the ₹170 minimum order.',
     image: [site + '/assets/loki-card-artwork.png'],
     offers: {
         '@type': 'Offer',
         url: site + '/',
         priceCurrency: 'INR',
-        price: 170,
+        price: 130,
         availability: 'https://schema.org/InStock',
         seller: { '@type': 'Organization', name: 'Yuzi Gallery' }
     }
@@ -34,9 +34,9 @@ const product = {
 const pages = [
     {
         path: '/',
-        title: 'Loki TVA ID Card & Custom Photo Card in India | Yuzi Gallery',
-        heading: 'Loki TVA ID Card or your own photo.',
-        description: product.description,
+        title: 'TVA and Oscorp ID Cards in India | Yuzi Gallery',
+        heading: 'Shop TVA and Oscorp collector cards.',
+        description: 'Shop Loki TVA, custom photo and Spider-Man-inspired Oscorp ID cards. Cards cost ₹130 and Marvel poster packs cost ₹40. Minimum order ₹170.',
         image: product.image[0],
         imageAlt: 'Front and back of the copper Loki TVA ID card',
         otherPath: '/posters/',
