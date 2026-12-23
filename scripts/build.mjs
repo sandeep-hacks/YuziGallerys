@@ -15,7 +15,7 @@ const files = ['css/styles.css', 'css/tva.css', 'js/scripts.js', 'js/data.js', '
 await mkdir('dist', { recursive: true });
 await Promise.all(files.map(file => cp(file, 'dist/' + file, { recursive: true })));
 
-const site = 'https://yuzigallery.netlify.app';
+const site = new URL(process.env.URL || 'https://yuzigallery.netlify.app').origin;
 const product = {
     '@context': 'https://schema.org',
     '@type': 'Product',
